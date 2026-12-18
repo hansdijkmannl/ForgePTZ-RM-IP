@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Two pages: Bridge (the panel's selection routes an ATEM AUX) and Setup
-/// (find and configure RM-IP500 controllers and cameras).
+/// Two pages: Setup (find and configure RM-IP500 controllers and cameras),
+/// and Bridge (the panel's selection routes an ATEM AUX).
 struct ContentView: View {
     @Environment(AppModel.self) private var app
-    @AppStorage("tab") private var tab = "bridge"
+    @AppStorage("tab") private var tab = "setup"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,7 +13,7 @@ struct ContentView: View {
                     Text("FORGEPTZ").font(Theme.labelFont(13)).tracking(1.2).foregroundStyle(Theme.accent)
                     Text("RM-IP").font(Theme.labelFont(13)).tracking(1.2).foregroundStyle(Theme.value)
                 }
-                ChoicePicker(options: [.init("bridge", "Bridge"), .init("setup", "Setup")], selection: tab, height: 24) {
+                ChoicePicker(options: [.init("setup", "Setup"), .init("bridge", "Bridge")], selection: tab, height: 24) {
                     tab = $0
                 }
                 .frame(width: 220)
@@ -33,10 +33,10 @@ struct ContentView: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
 
             Group {
-                if tab == "setup" {
-                    SetupView().environment(app.finder)
-                } else {
+                if tab == "bridge" {
                     BridgeView()
+                } else {
+                    SetupView().environment(app.finder)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

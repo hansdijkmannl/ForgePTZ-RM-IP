@@ -1,21 +1,23 @@
 # ForgePTZ RM-IP
 
-A small native macOS app for the **Sony RM-IP500** remote controller:
+A small native macOS app to set up the **Sony RM-IP500** remote controller and
+its cameras, as an alternative to Sony's Windows-only setup tool:
 
-- **Bridge**: sees which camera is selected on the RM-IP500 and routes that
-  camera's input to an **ATEM AUX** output, so a monitor on the AUX always
-  shows the camera the operator is controlling.
-- **Setup**: finds RM-IP500 controllers and VISCA-over-IP cameras on the
-  network, and changes their name, IP address, subnet mask and gateway.
-  The camera table (which camera sits on which button) can be read and edited too.
+- **Setup** (main function): finds RM-IP500 controllers and VISCA-over-IP
+  cameras on the network, and changes their name, IP address, subnet mask and
+  gateway. The camera table (which camera sits on which button) can be read and
+  edited too.
+- **Bridge** (second function): sees which camera is selected on the RM-IP500
+  and routes that camera's input to an **ATEM AUX** output, so a monitor on the
+  AUX always shows the camera the operator is controlling.
 
 Part of the ForgePTZ family, but it runs on its own: no other software needed.
 
-![Bridge: the camera selected on the RM-IP500 goes to an ATEM AUX](docs/bridge.png)
+![Setup: RM-IP500 controllers and cameras on the network](docs/setup.png)
 
-| Setup | Camera table | Update Mode |
+| Camera table | Update Mode | Bridge |
 |---|---|---|
-| ![Setup](docs/setup.png) | ![Camera table](docs/camera-table.png) | ![Update Mode](docs/update-mode.png) |
+| ![Camera table](docs/camera-table.png) | ![Update Mode](docs/update-mode.png) | ![Bridge](docs/bridge.png) |
 
 *Screenshots made with the test tools in `tools/`, so the addresses are test addresses.*
 
@@ -23,12 +25,43 @@ Part of the ForgePTZ family, but it runs on its own: no other software needed.
 
 Get the DMG from [Releases](https://github.com/hansdijkmannl/ForgePTZ-RM-IP/releases),
 open it and drag the app to Applications. It is signed and notarized by Apple.
-Needs macOS 14 or later. Then do the one-time step below so it may capture packets.
+Needs macOS 14 or later.
+
+The first time the app runs, macOS asks whether it may find devices on your
+local network. Allow it: both Setup and the ATEM connection need it.
 
 > Not affiliated with Sony or Blackmagic Design. RM-IP500, ATEM and the other
 > product names belong to their owners.
 
-## How the Bridge works
+## Setup
+
+**Search** sends Sony's network inquiry (UDP 52380) to every broadcast address
+of the Mac, and to every address in the Mac's own subnets (up to a /22),
+because the RM-IP500 only answers an inquiry sent straight to it. Every device
+that answers is listed with name, IP, mask, gateway, MAC, model and software
+version.
+
+Settings can only be uploaded while a device accepts them. On an RM-IP500,
+turn on **Maintenance › Update Mode** on the panel, then press **Check Again**.
+Until then the app shows the panel as *Locked* and says so in an amber bar.
+The controller leaves Update Mode after every accepted network change, so turn
+it on again before the next one. Every change is shown for confirmation before
+it is uploaded. The device answers ACK or NAK.
+
+The **Camera Table** lists the ten groups of ten buttons. Pick a camera found
+on the network for each button and upload the changes (Update Mode needed
+here too). The table's messages use the same UDP 52380 framing. They were
+worked out by watching the network traffic between a controller and Sony's
+setup tool, and have been tested against the mock in `tools/`.
+
+**Export CSV** saves the device list.
+
+## Bridge
+
+The second tab follows the panel: whichever camera the operator selects on the
+RM-IP500 is put on an ATEM AUX output.
+
+### How it works
 
 The RM-IP500 talks to its cameras with VISCA over IP (UDP port 52381). It
 sends a steady stream of commands to the camera it has selected, and only an
@@ -45,7 +78,7 @@ on the ATEM stays put until the panel selects another camera.
 The ATEM connection uses the switcher's own UDP protocol (port 9910). The only
 command the app ever sends is "set AUX source".
 
-## Wiring
+### Wiring
 
 A Mac normally doesn't see traffic between two other devices, so the panel's
 traffic has to pass through it. Choose one of two setups in the app:
@@ -75,9 +108,10 @@ On a managed switch, mirror the RM-IP500's port (ingress and egress) to the
 port the Mac is on, and choose that Mac port in the app. Nothing else in the
 wiring changes.
 
-## One-time step: let the app capture packets
+### One-time step: let the app capture packets
 
-`tcpdump` needs read access to `/dev/bpf*`. Without it the app shows an error
+Only the Bridge needs this; Setup works without it. `tcpdump` needs read
+access to `/dev/bpf*`. Without it the app shows an error
 and doesn't listen. Do one of these once, then log out and in again:
 
 - Install Wireshark and its **ChmodBPF** package (Wireshark's installer offers
@@ -87,32 +121,6 @@ and doesn't listen. Do one of these once, then log out and in again:
   ```bash
   sudo dseditgroup -o edit -a "$USER" -t user access_bpf
   ```
-
-The first time the app runs, macOS also asks whether it may find devices on
-your local network. Allow it: the ATEM connection and the Setup tab need it.
-
-## Setup tab
-
-**Search** sends Sony's network inquiry (UDP 52380) to every broadcast address
-of the Mac, and to every address in the Mac's own subnets (up to a /22),
-because the RM-IP500 only answers an inquiry sent straight to it. Every device
-that answers is listed with name, IP, mask, gateway, MAC, model and software
-version.
-
-Settings can only be uploaded while a device accepts them. On an RM-IP500,
-turn on **Maintenance › Update Mode** on the panel, then press **Check Again**.
-Until then the app shows the panel as *Locked* and says so in an amber bar.
-The controller leaves Update Mode after every accepted network change, so turn
-it on again before the next one. Every change is shown for confirmation before
-it is uploaded. The device answers ACK or NAK.
-
-The **Camera Table** lists the ten groups of ten buttons. Pick a camera found
-on the network for each button and upload the changes (Update Mode needed
-here too). The table's messages use the same UDP 52380 framing. They were
-worked out by watching the network traffic between a controller and Sony's
-setup tool, and have been tested against the mock in `tools/`.
-
-**Export CSV** saves the device list.
 
 ## Build
 
@@ -147,9 +155,9 @@ products on the internal disk.
 Everything runs on this Mac. Nothing is sent to real devices.
 
 ```bash
-python3 tools/mock_panel.py     # fake RM-IP500 traffic on the loopback interface
-python3 tools/mock_atem.py      # fake ATEM on 127.0.0.1:9910
-python3 tools/mock_rmip.py      # fake RM-IP500 and two cameras for the Setup tab
+python3 tools/mock_rmip.py      # Setup: fake RM-IP500 and two cameras (--locked: Update Mode off)
+python3 tools/mock_panel.py     # Bridge: fake RM-IP500 traffic on the loopback interface
+python3 tools/mock_atem.py      # Bridge: fake ATEM on 127.0.0.1:9910
 ```
 
 The fake panel sends to 127.0.0.11–14 over the loopback interface `lo0`.
@@ -167,11 +175,11 @@ Then choose **Switch port mirror**, pick *Loopback · testing (lo0)*, press
 
 | Path | What |
 |---|---|
-| `Sources/Model/RMSelection.swift` | listening with `tcpdump`, bridge and mirror setup, selection detection |
-| `Sources/Net/ATEMSwitcher.swift` | minimal ATEM client: input names, AUX sources, set AUX |
-| `Sources/Model/AppModel.swift` | selection → camera table → AUX |
-| `Sources/Net/NetworkSetting.swift`, `Sources/Model/DeviceFinder.swift` | Sony network setting protocol (UDP 52380) |
-| `Sources/Model/CameraTable.swift` | RM-IP500 camera table |
+| `Sources/Net/NetworkSetting.swift`, `Sources/Model/DeviceFinder.swift` | Setup: Sony network setting protocol (UDP 52380) |
+| `Sources/Model/CameraTable.swift` | Setup: RM-IP500 camera table |
+| `Sources/Model/RMSelection.swift` | Bridge: listening with `tcpdump`, bridge and mirror setup, selection detection |
+| `Sources/Net/ATEMSwitcher.swift` | Bridge: minimal ATEM client (input names, AUX sources, set AUX) |
+| `Sources/Model/AppModel.swift` | Bridge: selection → camera table → AUX |
 | `tools/` | mock panel, ATEM and RM-IP500 for testing; `make_icon.sh` draws the app icon |
 
 ## License
