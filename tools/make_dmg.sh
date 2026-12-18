@@ -18,7 +18,7 @@ if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>
   exit 1
 fi
 NAME="ForgePTZ RM-IP"
-find . -name '._*' -not -path './.git/*' -delete 2>/dev/null || true
+find . -name '._*' -type f -delete 2>/dev/null || true  # also inside .git: they confuse git's pack index
 xcodegen generate --quiet
 WORK="$HOME/Library/Developer/ForgePTZRMIP-dmg"
 rm -rf "$WORK"; mkdir -p "$WORK"

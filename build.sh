@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -f local.env ] && source ./local.env
 # exFAT and network volumes get ._* AppleDouble files that break the build.
-find . -name '._*' -not -path './.git/*' -delete 2>/dev/null || true
+find . -name '._*' -type f -delete 2>/dev/null || true  # also inside .git: they confuse git's pack index
 xcodegen generate --quiet
 NAME="ForgePTZ RM-IP"
 CONFIG="${CONFIG:-Release}"
