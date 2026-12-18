@@ -30,6 +30,15 @@ Needs macOS 14 or later.
 The first time the app runs, macOS asks whether it may find devices on your
 local network. Allow it: both Setup and the ATEM connection need it.
 
+## Support
+
+ForgePTZ RM-IP is free. If it saves you a trip to a Windows PC or a long
+evening of cabling, a gift keeps it going:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-F9A821?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/hansdijkmannl)
+
+The app has the same link under **Support** in its header and in the Help menu.
+
 > Not affiliated with Sony or Blackmagic Design. RM-IP500, ATEM and the other
 > product names belong to their owners.
 

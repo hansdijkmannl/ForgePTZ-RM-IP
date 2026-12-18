@@ -26,6 +26,7 @@ struct ContentView: View {
                         Text(app.displayName(ip)).font(Theme.valueFont(13)).foregroundStyle(Theme.value)
                     }
                 }
+                SupportButton()
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)

@@ -19,6 +19,13 @@ struct ForgePTZRMIPApp: App {
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 940, height: 820)
+        .commands {
+            CommandGroup(replacing: .help) {
+                Button("\(AppInfo.name) Help") { Support.open(Support.readme) }
+                Divider()
+                SupportLinks()
+            }
+        }
     }
 }
 
