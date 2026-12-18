@@ -1,0 +1,43 @@
+name: ForgePTZRMIP
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Ad-hoc signed by default; build.sh signs with your Developer ID when
+    # local.env sets TEAM_ID (see README).
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: YES
+    OTHER_CODE_SIGN_FLAGS: "--timestamp=none"
+
+targets:
+  ForgePTZRMIP:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+        # On exFAT/network volumes macOS drops ._* AppleDouble sidecars next to
+        # every file, and Xcode would try to compile them as Swift.
+        excludes:
+          - "**/._*"
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: ForgePTZ RM-IP
+        CFBundleName: ForgePTZ RM-IP
+        CFBundleIconFile: AppIcon
+        NSHumanReadableCopyright: © 2026 HansDijkman.nl / ForgePTZ.com · MIT License
+        LSApplicationCategoryType: public.app-category.video
+        LSMinimumSystemVersion: "14.0"
+        NSLocalNetworkUsageDescription: Finds and configures RM-IP500 controllers and cameras, and connects to the ATEM switcher to route its AUX output.
+    settings:
+      base:
+        PRODUCT_NAME: ForgePTZ RM-IP
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hansdijkmannl.forgeptz-rmip
+        GENERATE_INFOPLIST_FILE: NO
