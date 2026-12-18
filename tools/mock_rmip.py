@@ -30,6 +30,7 @@ devices = [
 # Camera table of the fake RM-IP500: 112 slots of (mac, ip, name).
 camtable = {n: ("", "", "") for n in range(1, 113)}
 camtable[1] = ("08-00-46-BB-00-11", "192.0.2.11", "CAM1")
+camtable[2] = ("08-00-46-BB-00-12", "192.0.2.12", "CAM2")
 
 
 def encode(fields):

@@ -117,6 +117,10 @@ final class RMSelection {
             let info = Self.run("/sbin/ifconfig", [device]) ?? ""
             found.append(Interface(device: device, port: portName, active: info.contains("status: active")))
         }
+        // For testing with tools/mock_panel.py: `defaults write <bundle id> rm.showLoopback -bool true`.
+        if defaults.bool(forKey: "rm.showLoopback") {
+            found.append(Interface(device: "lo0", port: "Loopback · testing", active: true))
+        }
         interfaces = found.sorted { $0.device.localizedStandardCompare($1.device) == .orderedAscending }
 
         let bridge = Self.run("/sbin/ifconfig", [Self.bridgeName]) ?? ""

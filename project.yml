@@ -31,6 +31,8 @@ targets:
       properties:
         CFBundleDisplayName: ForgePTZ RM-IP
         CFBundleName: ForgePTZ RM-IP
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleIconFile: AppIcon
         NSHumanReadableCopyright: © 2026 HansDijkman.nl / ForgePTZ.com · MIT License
         LSApplicationCategoryType: public.app-category.video

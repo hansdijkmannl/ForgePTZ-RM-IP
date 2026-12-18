@@ -11,6 +11,20 @@ A small native macOS app for the **Sony RM-IP500** remote controller:
 
 Part of the ForgePTZ family, but it runs on its own: no other software needed.
 
+![Bridge: the camera selected on the RM-IP500 goes to an ATEM AUX](docs/bridge.png)
+
+| Setup | Camera table | Update Mode |
+|---|---|---|
+| ![Setup](docs/setup.png) | ![Camera table](docs/camera-table.png) | ![Update Mode](docs/update-mode.png) |
+
+*Screenshots made with the test tools in `tools/`, so the addresses are test addresses.*
+
+## Download
+
+Get the DMG from [Releases](https://github.com/hansdijkmannl/ForgePTZ-RM-IP/releases),
+open it and drag the app to Applications. It is signed and notarized by Apple.
+Needs macOS 14 or later. Then do the one-time step below so it may capture packets.
+
 > Not affiliated with Sony or Blackmagic Design. RM-IP500, ATEM and the other
 > product names belong to their owners.
 
@@ -120,6 +134,10 @@ instead, create a file `local.env` (it is git-ignored) with:
 TEAM_ID=ABCDE12345
 ```
 
+`tools/make_dmg.sh` makes a signed, notarized DMG in `dist/`. It needs
+`TEAM_ID` and `NOTARY_PROFILE` in `local.env`; the script explains how to make
+the notarization profile.
+
 On an exFAT or network volume, macOS writes `._*` files next to every file,
 and those break the build. `build.sh` deletes them first, and keeps build
 products on the internal disk.
@@ -134,18 +152,16 @@ python3 tools/mock_atem.py      # fake ATEM on 127.0.0.1:9910
 python3 tools/mock_rmip.py      # fake RM-IP500 and two cameras for the Setup tab
 ```
 
-The fake panel sends to 127.0.0.11–14 over `lo0`. The app doesn't offer `lo0`
-in its adapter menu, so choose it once from the command line, with the app
-closed:
+The fake panel sends to 127.0.0.11–14 over the loopback interface `lo0`.
+The app only offers `lo0` as an adapter after this, with the app closed:
 
 ```bash
-defaults write io.github.hansdijkmannl.forgeptz-rmip rm.tap mirror
-defaults write io.github.hansdijkmannl.forgeptz-rmip rm.panelSide lo0
+defaults write io.github.hansdijkmannl.forgeptz-rmip rm.showLoopback -bool true
 ```
 
-Then start the app, turn on **Listen**, set the ATEM address to `127.0.0.1`,
-and give the cameras 127.0.0.11–13 an input. `mock_atem.py` prints every AUX
-change it receives.
+Then choose **Switch port mirror**, pick *Loopback · testing (lo0)*, press
+**Listen**, set the ATEM address to `127.0.0.1` and give the cameras
+127.0.0.11–14 an input. `mock_atem.py` prints every AUX change it receives.
 
 ## Files
 

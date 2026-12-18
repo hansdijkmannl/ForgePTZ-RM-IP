@@ -54,7 +54,6 @@ struct CameraTableView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
             HStack(spacing: 6) {
                 Tile(title: "Refresh", enabled: !table.busy) { table.refresh() }.frame(width: 100)
                 Tile(title: "Revert", enabled: table.hasEdits && !table.busy) { table.edits = [:] }.frame(width: 100)
@@ -69,7 +68,8 @@ struct CameraTableView: View {
             .background(Theme.panel)
             .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
         }
-        .frame(width: 600, height: 640)
+        .frame(width: 600)
+        .fixedSize(horizontal: false, vertical: true)
         .background(Theme.background)
         .onAppear { table.refresh() }
         .confirmationDialog("Upload these button assignments to \(panel.name)?", isPresented: $confirming, titleVisibility: .visible) {
