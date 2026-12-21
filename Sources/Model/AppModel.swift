@@ -3,38 +3,68 @@ import Network
 import Observation
 
 /// Ties it together: the camera the RM-IP500 has selected, held steady for a
-/// moment, is looked up in the camera → ATEM input table and routed to the
-/// chosen aux output.
+/// moment, is looked up in the camera → input table and routed to the chosen
+/// destination: an ATEM aux, a vMix output or preview, or a Ross Carbonite aux.
 @MainActor @Observable
 final class AppModel {
-    /// One camera the panel controls and the ATEM input it is on.
+    /// One camera the panel controls and the input it is on.
     struct Mapping: Codable, Identifiable, Equatable {
         var id: String { ip }
         var ip: String
         var name: String = ""
-        /// ATEM source id (1 = input 1); nil = not routed.
+        /// Input number on the destination (1 = input 1); nil = not routed.
         var input: Int?
+    }
+
+    /// Where the selected camera is routed.
+    enum Destination: String, CaseIterable {
+        case atem, vmix, ross
+
+        var title: String {
+            switch self {
+            case .atem: "ATEM"
+            case .vmix: "vMix"
+            case .ross: "Ross Carbonite"
+            }
+        }
     }
 
     let rm = RMSelection()
     let atem = ATEMSwitcher()
+    let vmix = VMixClient()
+    let ross = RossTalkClient()
     /// The Setup tab: controllers and cameras found on the network.
     let finder = DeviceFinder()
 
     private let defaults = UserDefaults.standard
 
     var mappings: [Mapping] { didSet { saveMappings(); applyIfNeeded() } }
+
+    var destination: Destination {
+        didSet {
+            guard destination != oldValue else { return }
+            defaults.set(destination.rawValue, forKey: "destination")
+            connectDestination()
+        }
+    }
     /// "192.0.2.240" or "host:port"; empty = no ATEM.
     private(set) var atemHost: String
-    /// Aux output, 1-based as on the ATEM's front panel.
+    /// ATEM aux output, 1-based as on the ATEM's front panel.
     var aux: Int { didSet { defaults.set(aux, forKey: "atem.aux"); applyIfNeeded() } }
-    /// Route the selection to the aux (off: only show it).
+    /// "192.0.2.20" or "host:port" (default 8088); empty = no vMix.
+    private(set) var vmixHost: String
+    var vmixTarget: VMixClient.Target { didSet { defaults.set(vmixTarget.rawValue, forKey: "vmix.target"); applyIfNeeded() } }
+    /// "192.0.2.30" or "host:port" (default 7788); empty = no Carbonite.
+    private(set) var rossHost: String
+    /// Carbonite aux bus, 1-based.
+    var rossAux: Int { didSet { defaults.set(rossAux, forKey: "ross.aux"); applyIfNeeded() } }
+    /// Route the selection (off: only show it).
     var follow: Bool { didSet { defaults.set(follow, forKey: "atem.follow"); applyIfNeeded() } }
 
     /// The panel's selection, held steady: a new camera counts once it has
     /// stayed selected for `holdTime`; no selection keeps the last.
     private(set) var heldIP: String?
-    /// What was last sent to the aux, for the status line.
+    /// What was last sent, for the status line.
     private(set) var lastRouted: (ip: String, input: Int, at: Date)?
     private(set) var routeNote: String?
 
@@ -50,35 +80,107 @@ final class AppModel {
         } else {
             mappings = []
         }
+        destination = Destination(rawValue: defaults.string(forKey: "destination") ?? "") ?? .atem
         atemHost = defaults.string(forKey: "atem.host") ?? ""
         let storedAux = defaults.integer(forKey: "atem.aux")
         aux = storedAux > 0 ? storedAux : 1
+        vmixHost = defaults.string(forKey: "vmix.host") ?? ""
+        vmixTarget = VMixClient.Target(rawValue: defaults.string(forKey: "vmix.target") ?? "") ?? .preview
+        rossHost = defaults.string(forKey: "ross.host") ?? ""
+        let storedRossAux = defaults.integer(forKey: "ross.aux")
+        rossAux = storedRossAux > 0 ? storedRossAux : 1
         follow = defaults.object(forKey: "atem.follow") as? Bool ?? true
-        connectATEM()
+        connectDestination()
         tick = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.update() }
         }
     }
 
+    // MARK: - Destination
+
     func setATEMHost(_ host: String) {
-        let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        atemHost = trimmed
-        defaults.set(trimmed, forKey: "atem.host")
-        connectATEM()
+        atemHost = Self.trimmed(host)
+        defaults.set(atemHost, forKey: "atem.host")
+        connectDestination()
     }
 
-    private func connectATEM() {
+    func setVMixHost(_ host: String) {
+        vmixHost = Self.trimmed(host)
+        defaults.set(vmixHost, forKey: "vmix.host")
+        connectDestination()
+    }
+
+    func setRossHost(_ host: String) {
+        rossHost = Self.trimmed(host)
+        defaults.set(rossHost, forKey: "ross.host")
+        connectDestination()
+    }
+
+    /// Only the chosen destination is connected; the others stay quiet.
+    private func connectDestination() {
         lastSentKey = nil
-        // "host:port" for a switcher (or the mock) on another port.
-        let parts = atemHost.split(separator: ":")
-        if parts.count == 2, let port = UInt16(parts[1]), let p = NWEndpoint.Port(rawValue: port) {
-            atem.port = p
-            atem.connect(to: String(parts[0]))
-        } else {
-            atem.port = 9910
-            atem.connect(to: atemHost)
+        lastRouted = nil
+        routeNote = nil
+        switch destination {
+        case .atem:
+            vmix.disconnect()
+            ross.disconnect()
+            // "host:port" for a switcher (or the mock) on another port.
+            let parts = atemHost.split(separator: ":")
+            if parts.count == 2, let port = UInt16(parts[1]), let p = NWEndpoint.Port(rawValue: port) {
+                atem.port = p
+                atem.connect(to: String(parts[0]))
+            } else {
+                atem.port = 9910
+                atem.connect(to: atemHost)
+            }
+        case .vmix:
+            atem.disconnect()
+            ross.disconnect()
+            vmix.connect(to: vmixHost)
+        case .ross:
+            atem.disconnect()
+            vmix.disconnect()
+            ross.connect(to: rossHost)
         }
     }
+
+    /// The address of the chosen destination; empty when none is set.
+    var destinationHost: String {
+        switch destination {
+        case .atem: atemHost
+        case .vmix: vmixHost
+        case .ross: rossHost
+        }
+    }
+
+    var destinationConnected: Bool {
+        switch destination {
+        case .atem: atem.connected
+        case .vmix: vmix.connected
+        case .ross: ross.connected
+        }
+    }
+
+    /// Where the selection goes, for the status line: "AUX 2", "vMix Preview", "Carbonite AUX 1".
+    var destinationTarget: String {
+        switch destination {
+        case .atem: "AUX \(aux)"
+        case .vmix: "vMix \(vmixTarget.title)"
+        case .ross: "Carbonite AUX \(rossAux)"
+        }
+    }
+
+    /// Input names the destination reports (the Carbonite reports none).
+    var inputNames: [Int: String] {
+        switch destination {
+        case .atem: atem.inputNames
+        case .vmix: vmix.inputNames
+        case .ross: [:]
+        }
+    }
+
+    // MARK: - Cameras
 
     func mapping(for ip: String?) -> Mapping? {
         guard let ip else { return nil }
@@ -135,19 +237,31 @@ final class AppModel {
         }
     }
 
-    /// Sends the aux once per change of selection, input, aux or connection;
-    /// a source switched by hand on the ATEM is left alone until one of those changes.
+    /// Sends once per change of selection, input, target or connection; a
+    /// source switched by hand on the switcher is left alone until one of those changes.
     private func applyIfNeeded() {
         guard follow, rm.listening, let ip = heldIP else { return }
         guard let input = mapping(for: ip)?.input else {
-            routeNote = "\(displayName(ip)) has no ATEM input in the table."
+            routeNote = "\(displayName(ip)) has no input in the table."
             return
         }
-        guard atem.connected else { return }
-        let key = "\(ip)|\(input)|\(aux)|\(atem.generation)"
+        guard destinationConnected else { return }
+        let key: String
+        switch destination {
+        case .atem: key = "atem|\(ip)|\(input)|\(aux)|\(atem.generation)"
+        case .vmix: key = "vmix|\(ip)|\(input)|\(vmixTarget.rawValue)|\(vmix.generation)"
+        case .ross: key = "ross|\(ip)|\(input)|\(rossAux)|\(ross.generation)"
+        }
         guard key != lastSentKey else { return }
         lastSentKey = key
-        if atem.auxSources[aux - 1] != input { atem.setAux(aux - 1, source: input) }
+        switch destination {
+        case .atem:
+            if atem.auxSources[aux - 1] != input { atem.setAux(aux - 1, source: input) }
+        case .vmix:
+            if !(vmixTarget == .preview && vmix.preview == input) { vmix.route(input: input, to: vmixTarget) }
+        case .ross:
+            ross.route(input: input, toAux: rossAux)
+        }
         lastRouted = (ip, input, Date())
         routeNote = nil
     }
@@ -163,14 +277,18 @@ final class AppModel {
         return parts.count == 4 && parts.allSatisfy { UInt8($0) != nil }
     }
 
-    /// Input label: "3 · CAM 3" with the ATEM's name when known.
+    private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Input label: "3 · CAM 3" with the destination's name when known.
     func inputLabel(_ input: Int) -> String {
-        if let name = atem.inputNames[input], !name.isEmpty { return "\(input) · \(name)" }
+        if let name = inputNames[input], !name.isEmpty { return "\(input) · \(name)" }
         return "Input \(input)"
     }
 
     func stopAll() {
         rm.stop()
         atem.disconnect()
+        vmix.disconnect()
+        ross.disconnect()
     }
 }

@@ -26,9 +26,14 @@
 	<string>public.app-category.video</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 HansDijkman.nl / ForgePTZ.com · MIT License</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Finds and configures RM-IP500 controllers and cameras, and connects to the ATEM switcher to route its AUX output.</string>
+	<string>Finds and configures RM-IP500 controllers and cameras, and connects to your ATEM, vMix or Ross Carbonite to route the selected camera.</string>
 </dict>
 </plist>

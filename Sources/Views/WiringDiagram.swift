@@ -94,7 +94,7 @@ struct WiringDiagram: View {
                 Box(title: "THIS MAC", detail: "\(AppInfo.name)\nbridge \(rm.bridgeActive ? "on" : "off")", rect: mac, highlight: rm.bridgeActive),
                 Box(title: "SWITCH", detail: "network", rect: switchBox),
                 Box(title: "CAMERAS", detail: "VISCA over IP", rect: cameras),
-                Box(title: "ATEM", detail: "switcher", rect: atem),
+                Box(title: "SWITCHER", detail: "ATEM · vMix · Ross", rect: atem),
             ]
             let cables = [
                 Cable(from: CGPoint(x: panel.maxX, y: 87), to: CGPoint(x: mac.minX, y: 87),
@@ -116,7 +116,7 @@ struct WiringDiagram: View {
                 Box(title: "SWITCH", detail: "mirror: RM port\n→ Mac port", rect: switchBox),
                 Box(title: "THIS MAC", detail: AppInfo.name, rect: mac, highlight: active(rm.panelSide) == true),
                 Box(title: "CAMERAS", detail: "VISCA over IP", rect: cameras),
-                Box(title: "ATEM", detail: "switcher", rect: atem),
+                Box(title: "SWITCHER", detail: "ATEM · vMix · Ross", rect: atem),
             ]
             let cables = [
                 Cable(from: CGPoint(x: panel.maxX, y: 87), to: CGPoint(x: switchBox.minX, y: 87),

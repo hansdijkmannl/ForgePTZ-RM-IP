@@ -9,7 +9,8 @@ its cameras, as an alternative to Sony's Windows-only setup tool:
   edited too.
 - **Bridge** (second function): sees which camera is selected on the RM-IP500
   and routes that camera's input to an **ATEM AUX** output, so a monitor on the
-  AUX always shows the camera the operator is controlling.
+  AUX always shows the camera the operator is controlling. **vMix** (Preview or
+  Output 2–4) and **Ross Carbonite** (aux bus) are in beta.
 
 Part of the ForgePTZ family, but it runs on its own: no other software needed.
 
@@ -28,7 +29,7 @@ open it and drag the app to Applications. It is signed and notarized by Apple.
 Needs macOS 14 or later.
 
 The first time the app runs, macOS asks whether it may find devices on your
-local network. Allow it: both Setup and the ATEM connection need it.
+local network. Allow it: both Setup and the switcher connection need it.
 
 ## Support
 
@@ -39,7 +40,7 @@ evening of cabling, a gift keeps it going:
 
 The app has the same link under **Support** in its header and in the Help menu.
 
-> Not affiliated with Sony or Blackmagic Design. RM-IP500, ATEM and the other
+> Not affiliated with Sony, Blackmagic Design, StudioCoast or Ross Video. RM-IP500, ATEM, vMix, Carbonite and the other
 > product names belong to their owners.
 
 ## Setup
@@ -68,7 +69,7 @@ setup tool, and have been tested against the mock in `tools/`.
 ## Bridge
 
 The second tab follows the panel: whichever camera the operator selects on the
-RM-IP500 is put on an ATEM AUX output.
+RM-IP500 is put on an output of your switcher.
 
 ### How it works
 
@@ -79,13 +80,27 @@ occasional poll to the others. The app listens to that traffic with
 has held for 0.8 s before it acts. It never sends anything to the panel or the
 cameras.
 
-The selected camera's IP address is looked up in the **Cameras → ATEM inputs**
-table, and the app sets the chosen AUX output to that input. It sends once per
-change of selection, input, AUX or connection, so a source you switch by hand
-on the ATEM stays put until the panel selects another camera.
+The selected camera's IP address is looked up in the **Cameras → inputs**
+table, and the app puts that input on the chosen destination. It sends once per
+change of selection, input, destination or connection, so a source you switch
+by hand on the switcher stays put until the panel selects another camera.
 
-The ATEM connection uses the switcher's own UDP protocol (port 9910). The only
-command the app ever sends is "set AUX source".
+### Destinations
+
+| Destination | Connection | What the app sends | Status |
+|---|---|---|---|
+| **ATEM** | the switcher's own UDP protocol, port 9910 | "set AUX source" to the chosen AUX | tested |
+| **vMix** | vMix Web API, `http://<vmix>:8088/api/` | `PreviewInput`, or `SetOutput2`/`3`/`4` with `Value=Input` | beta |
+| **Ross Carbonite** | RossTalk, TCP port 7788 | `XPT AUX:<aux>:IN:<input>` | beta |
+
+Each sends nothing else. The ATEM and vMix report their input names, which the
+camera table then shows. RossTalk has no documented way to ask the Carbonite
+anything, so for a Carbonite the app can only send: set the input numbers
+yourself (1 = input 1).
+
+The vMix and Carbonite destinations have only been tested against the mocks in
+`tools/`. If you use one with a real vMix or Carbonite, please say in an issue
+whether it works.
 
 ### Wiring
 
@@ -167,6 +182,8 @@ Everything runs on this Mac. Nothing is sent to real devices.
 python3 tools/mock_rmip.py      # Setup: fake RM-IP500 and two cameras (--locked: Update Mode off)
 python3 tools/mock_panel.py     # Bridge: fake RM-IP500 traffic on the loopback interface
 python3 tools/mock_atem.py      # Bridge: fake ATEM on 127.0.0.1:9910
+python3 tools/mock_vmix.py      # Bridge: fake vMix Web API on 127.0.0.1:8088
+python3 tools/mock_carbonite.py # Bridge: fake Ross Carbonite (RossTalk) on 127.0.0.1:7788
 ```
 
 The fake panel sends to 127.0.0.11–14 over the loopback interface `lo0`.
@@ -177,8 +194,8 @@ defaults write io.github.hansdijkmannl.forgeptz-rmip rm.showLoopback -bool true
 ```
 
 Then choose **Switch port mirror**, pick *Loopback · testing (lo0)*, press
-**Listen**, set the ATEM address to `127.0.0.1` and give the cameras
-127.0.0.11–14 an input. `mock_atem.py` prints every AUX change it receives.
+**Listen**, pick a destination, set its address to `127.0.0.1` and give the
+cameras 127.0.0.11–14 an input. Each mock prints every change it receives.
 
 ## Files
 
@@ -188,8 +205,10 @@ Then choose **Switch port mirror**, pick *Loopback · testing (lo0)*, press
 | `Sources/Model/CameraTable.swift` | Setup: RM-IP500 camera table |
 | `Sources/Model/RMSelection.swift` | Bridge: listening with `tcpdump`, bridge and mirror setup, selection detection |
 | `Sources/Net/ATEMSwitcher.swift` | Bridge: minimal ATEM client (input names, AUX sources, set AUX) |
-| `Sources/Model/AppModel.swift` | Bridge: selection → camera table → AUX |
-| `tools/` | mock panel, ATEM and RM-IP500 for testing; `make_icon.sh` draws the app icon |
+| `Sources/Net/VMixClient.swift` | Bridge: vMix Web API client (input names, preview, set preview or output) |
+| `Sources/Net/RossTalkClient.swift` | Bridge: RossTalk client for a Ross Carbonite (set aux) |
+| `Sources/Model/AppModel.swift` | Bridge: selection → camera table → destination |
+| `tools/` | mock panel, ATEM, vMix, Carbonite and RM-IP500 for testing; `make_icon.sh` draws the app icon |
 
 ## License
 

@@ -17,13 +17,13 @@ struct BridgeView: View {
                 adaptersSection
                 if rm.tap == .bridge { bridgeSection }
                 listenSection
-                atemSection
+                destinationSection
                 camerasSection
             }
         }
         .background(Theme.background)
         .onAppear {
-            hostField = app.atemHost
+            hostField = app.destinationHost
             rm.refreshInterfaces()
         }
         // Link lights follow cables being plugged in.
@@ -56,11 +56,11 @@ struct BridgeView: View {
                             Text(app.displayName(ip))
                                 .font(Theme.valueFont(28)).foregroundStyle(Theme.value)
                             if let input = app.mapping(for: ip)?.input {
-                                Text("→ \(app.inputLabel(input))  ·  AUX \(app.aux)")
+                                Text("→ \(app.inputLabel(input))  ·  \(app.destinationTarget)")
                                     .font(Theme.labelFont(13))
-                                    .foregroundStyle(app.follow && app.atem.connected ? Theme.accent : Theme.label)
+                                    .foregroundStyle(app.follow && app.destinationConnected ? Theme.accent : Theme.label)
                             } else {
-                                Text("No ATEM input set for this camera").sonyLabel(11).foregroundStyle(Theme.accent)
+                                Text("No input set for this camera").sonyLabel(11).foregroundStyle(Theme.accent)
                             }
                         } else {
                             Text("—").font(Theme.valueFont(28)).foregroundStyle(Theme.dim)
@@ -71,7 +71,7 @@ struct BridgeView: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 4) {
                         StatusLamp(title: listenTitle, color: listenColor)
-                        StatusLamp(title: atemTitle, color: atemColor)
+                        StatusLamp(title: destinationTitle, color: destinationColor)
                     }
                 }
                 if let error = rm.error {
@@ -105,16 +105,24 @@ struct BridgeView: View {
         }
     }
 
-    private var atemTitle: String {
-        if app.atemHost.isEmpty { return "No ATEM" }
-        if app.atem.full { return "ATEM full" }
-        return app.atem.connected ? (app.atem.productName ?? "ATEM connected") : "ATEM connecting…"
+    private var destinationTitle: String {
+        let name = app.destination.title
+        if app.destinationHost.isEmpty { return "No \(name)" }
+        switch app.destination {
+        case .atem:
+            if app.atem.full { return "ATEM full" }
+            return app.atem.connected ? (app.atem.productName ?? "ATEM connected") : "ATEM connecting…"
+        case .vmix:
+            return app.vmix.connected ? "vMix \(app.vmix.version ?? "")".trimmingCharacters(in: .whitespaces) : "vMix connecting…"
+        case .ross:
+            return app.ross.connected ? "Carbonite connected" : "Carbonite connecting…"
+        }
     }
 
-    private var atemColor: Color {
-        if app.atemHost.isEmpty { return Theme.dim }
-        if app.atem.full { return Theme.offline }
-        return app.atem.connected ? Theme.online : Theme.accent
+    private var destinationColor: Color {
+        if app.destinationHost.isEmpty { return Theme.dim }
+        if app.destination == .atem && app.atem.full { return Theme.offline }
+        return app.destinationConnected ? Theme.online : Theme.accent
     }
 
     // MARK: - Connection
@@ -258,42 +266,104 @@ struct BridgeView: View {
         }
     }
 
-    // MARK: - ATEM
+    // MARK: - Destination
 
-    private var atemSection: some View {
-        StripSection(title: "ATEM") {
+    private func connect(_ host: String) {
+        switch app.destination {
+        case .atem: app.setATEMHost(host)
+        case .vmix: app.setVMixHost(host)
+        case .ross: app.setRossHost(host)
+        }
+    }
+
+    private var destinationSection: some View {
+        StripSection(title: "Destination") {
             VStack(alignment: .leading, spacing: 6) {
+                ChoicePicker(options: AppModel.Destination.allCases.map { .init($0.rawValue, $0.title) },
+                             selection: app.destination.rawValue, height: 24) {
+                    app.destination = AppModel.Destination(rawValue: $0) ?? .atem
+                    hostField = app.destinationHost
+                }
+                if app.destination != .atem {
+                    Text(app.destination == .vmix
+                         ? "Beta: vMix's Web API (port 8088) puts the camera's input on Preview or on Output 2, 3 or 4. Not yet tested on a real vMix."
+                         : "Beta: RossTalk (port 7788) puts the camera's input on an aux bus with XPT AUX:n:IN:m. The Carbonite doesn't report back, so input names and the current aux source can't be shown. Not yet tested on a real Carbonite.")
+                        .font(.caption).foregroundStyle(Theme.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 FieldRow(title: "Address") {
-                    TextField("", text: $hostField, prompt: Text("IP address").foregroundStyle(Theme.dim))
+                    TextField("", text: $hostField, prompt: Text(addressPrompt).foregroundStyle(Theme.dim))
                         .valueField(width: 170)
-                        .onSubmit { app.setATEMHost(hostField) }
-                    Tile(title: app.atemHost == hostField.trimmingCharacters(in: .whitespaces) && !app.atemHost.isEmpty
-                         ? "Reconnect" : "Connect", primary: app.atemHost.isEmpty, height: 22) { app.setATEMHost(hostField) }
+                        .onSubmit { connect(hostField) }
+                    Tile(title: app.destinationHost == hostField.trimmingCharacters(in: .whitespaces) && !app.destinationHost.isEmpty
+                         ? "Reconnect" : "Connect", primary: app.destinationHost.isEmpty, height: 22) { connect(hostField) }
                         .frame(width: 100)
-                    if !app.atemHost.isEmpty {
-                        Tile(title: "Disconnect", height: 22) { hostField = ""; app.setATEMHost("") }
+                    if !app.destinationHost.isEmpty {
+                        Tile(title: "Disconnect", height: 22) { hostField = ""; connect("") }
                             .frame(width: 100)
                     }
                     Spacer(minLength: 0)
                 }
-                FieldRow(title: "AUX output") {
-                    ChoiceMenu(options: auxChoices.map { .init(String($0), auxLabel($0)) }, selection: String(app.aux)) {
-                        if let aux = Int($0) { app.aux = aux }
+                switch app.destination {
+                case .atem:
+                    FieldRow(title: "AUX output") {
+                        ChoiceMenu(options: auxChoices.map { .init(String($0), auxLabel($0)) }, selection: String(app.aux)) {
+                            if let aux = Int($0) { app.aux = aux }
+                        }
+                        .frame(width: 260)
+                        Spacer(minLength: 0)
                     }
-                    .frame(width: 260)
-                    Spacer(minLength: 0)
+                case .vmix:
+                    FieldRow(title: "vMix target") {
+                        ChoicePicker(options: VMixClient.Target.allCases.map { .init($0.rawValue, $0.title) },
+                                     selection: app.vmixTarget.rawValue) {
+                            app.vmixTarget = VMixClient.Target(rawValue: $0) ?? .preview
+                        }
+                        .frame(width: 360)
+                        Spacer(minLength: 0)
+                    }
+                case .ross:
+                    FieldRow(title: "Aux bus") {
+                        ChoiceMenu(options: (1...16).map { .init(String($0), "AUX \($0)") }, selection: String(app.rossAux)) {
+                            if let aux = Int($0) { app.rossAux = aux }
+                        }
+                        .frame(width: 140)
+                        Spacer(minLength: 0)
+                    }
                 }
                 FieldRow(title: "Follow RM-IP500") {
                     OnOffPicker(isOn: app.follow) { app.follow = $0 }
                     Spacer(minLength: 0)
                 }
-                if let note = app.routeNote, app.follow {
+                if let error = destinationError {
+                    Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.offline)
+                } else if let note = app.routeNote, app.follow {
                     Text(note).font(.caption).foregroundStyle(Theme.accent)
                 } else if let last = app.lastRouted {
                     Text("Last routed: \(app.displayName(last.ip)) → \(app.inputLabel(last.input)), \(age(last.at))")
                         .font(.caption).foregroundStyle(Theme.label)
                 }
+                if app.destination == .ross, let reply = app.ross.lastReply {
+                    Text("Carbonite said: \(reply)").font(.caption).foregroundStyle(Theme.label)
+                }
             }
+        }
+    }
+
+    private var addressPrompt: String {
+        switch app.destination {
+        case .atem: "IP address"
+        case .vmix: "IP address (port 8088)"
+        case .ross: "IP address (port 7788)"
+        }
+    }
+
+    private var destinationError: String? {
+        guard !app.destinationHost.isEmpty else { return nil }
+        switch app.destination {
+        case .atem: return nil
+        case .vmix: return app.vmix.lastError
+        case .ross: return app.ross.lastError
         }
     }
 
@@ -313,7 +383,7 @@ struct BridgeView: View {
     // MARK: - Cameras
 
     private var camerasSection: some View {
-        StripSection(title: "Cameras → ATEM inputs") {
+        StripSection(title: "Cameras → inputs") {
             VStack(alignment: .leading, spacing: 4) {
                 if app.mappings.isEmpty {
                     Text("Cameras the RM-IP500 talks to appear here by themselves once listening. You can also add one by IP address.")
@@ -324,7 +394,7 @@ struct BridgeView: View {
                         Color.clear.frame(width: 12, height: 1)
                         Text("Camera IP").sonyLabel(9).frame(width: 120, alignment: .leading)
                         Text("Name").sonyLabel(9).frame(width: 110, alignment: .leading)
-                        Text("ATEM input").sonyLabel(9).frame(width: 170, alignment: .leading)
+                        Text("Input").sonyLabel(9).frame(width: 170, alignment: .leading)
                         Text("Traffic").sonyLabel(9)
                     }
                 }
@@ -392,8 +462,8 @@ struct BridgeView: View {
 
     /// The ATEM's external inputs when known, else 1…20.
     private func inputChoices(including current: Int?) -> [Int] {
-        let known = app.atem.inputNames.keys.sorted()
-        let base = known.isEmpty ? Array(1...20) : known
+        let known = app.inputNames.keys.sorted()
+        let base = known.isEmpty ? Array(1...24) : known
         guard let current, !base.contains(current) else { return base }
         return (base + [current]).sorted()
     }
