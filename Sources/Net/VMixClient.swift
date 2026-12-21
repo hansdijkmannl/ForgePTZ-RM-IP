@@ -1,9 +1,11 @@
 import Foundation
+import Network
 import Observation
 
 /// Minimal vMix client over its HTTP Web API (port 8088): reads the input list
 /// and what is on preview and program, and puts an input on Preview or on
-/// Output 2, 3 or 4. Nothing else is ever sent.
+/// Output 2, 3 or 4. Tally comes from the TCP API (port 8099, SUBSCRIBE TALLY).
+/// Nothing else is ever sent.
 @MainActor @Observable
 final class VMixClient {
     /// Where the selected camera goes in vMix.
@@ -28,6 +30,12 @@ final class VMixClient {
     private(set) var preview: Int?
     private(set) var active: Int?
     private(set) var lastError: String?
+    /// Inputs on program and preview, from the TCP API's tally (updates at once).
+    private(set) var tallyProgram: Set<Int> = []
+    private(set) var tallyPreview: Set<Int> = []
+    @ObservationIgnored private var tallyConnection: NWConnection?
+    @ObservationIgnored private var tallyRetry: Task<Void, Never>?
+    @ObservationIgnored private var tallyBuffer = Data()
     /// Goes up with every new connection, so "send again after reconnecting" can be noticed.
     private(set) var generation = 0
 
@@ -51,11 +59,18 @@ final class VMixClient {
                 try? await Task.sleep(for: .seconds(1.5))
             }
         }
+        openTally()
     }
 
     func disconnect() {
         poller?.cancel()
         poller = nil
+        tallyRetry?.cancel()
+        tallyRetry = nil
+        tallyConnection?.cancel()
+        tallyConnection = nil
+        tallyProgram = []
+        tallyPreview = []
         host = ""
         connected = false
         version = nil
@@ -87,6 +102,76 @@ final class VMixClient {
         } catch {
             connected = false
             lastError = "No answer from vMix on \(url.host ?? host)."
+        }
+    }
+
+    // MARK: - Tally (TCP API)
+
+    /// The TCP API on port 8099 of the same host; the HTTP port doesn't matter here.
+    private func openTally() {
+        let name = String(host.split(separator: ":").first ?? "")
+        guard !name.isEmpty else { return }
+        let connection = NWConnection(host: NWEndpoint.Host(name), port: 8099, using: .tcp)
+        tallyConnection = connection
+        tallyBuffer = Data()
+        connection.stateUpdateHandler = { [weak self] state in
+            Task { @MainActor in
+                guard let self, self.tallyConnection === connection else { return }
+                switch state {
+                case .ready:
+                    connection.send(content: Data("SUBSCRIBE TALLY\r\n".utf8), completion: .contentProcessed { _ in })
+                    self.receiveTally(on: connection)
+                case .failed, .waiting:
+                    self.tallyLost()
+                default:
+                    break
+                }
+            }
+        }
+        connection.start(queue: .global(qos: .userInitiated))
+    }
+
+    private func receiveTally(on connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, isComplete, error in
+            Task { @MainActor in
+                guard let self, self.tallyConnection === connection else { return }
+                if let data {
+                    self.tallyBuffer.append(data)
+                    while let end = self.tallyBuffer.firstIndex(of: 0x0A) {
+                        let line = String(decoding: self.tallyBuffer[self.tallyBuffer.startIndex..<end], as: UTF8.self)
+                        self.tallyBuffer.removeSubrange(self.tallyBuffer.startIndex...end)
+                        self.handleTally(line.trimmingCharacters(in: .whitespacesAndNewlines))
+                    }
+                }
+                if isComplete || error != nil { self.tallyLost() } else { self.receiveTally(on: connection) }
+            }
+        }
+    }
+
+    /// "TALLY OK 0121…": one digit per input from input 1; 0 off, 1 program, 2 preview.
+    private func handleTally(_ line: String) {
+        let parts = line.split(separator: " ")
+        guard parts.count >= 3, parts[0] == "TALLY", parts[1] == "OK" else { return }
+        var pgm = Set<Int>(), pvw = Set<Int>()
+        for (index, digit) in parts[2].enumerated() {
+            if digit == "1" { pgm.insert(index + 1) }
+            if digit == "2" { pvw.insert(index + 1) }
+        }
+        if tallyProgram != pgm { tallyProgram = pgm }
+        if tallyPreview != pvw { tallyPreview = pvw }
+    }
+
+    private func tallyLost() {
+        tallyConnection?.cancel()
+        tallyConnection = nil
+        tallyProgram = []
+        tallyPreview = []
+        guard tallyRetry == nil, !host.isEmpty else { return }
+        tallyRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, !Task.isCancelled, !self.host.isEmpty else { return }
+            self.tallyRetry = nil
+            self.openTally()
         }
     }
 

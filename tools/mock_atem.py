@@ -2,11 +2,12 @@
 """Fake ATEM switcher for testing the AUX routing without hardware.
 
 Speaks just enough of the ATEM UDP protocol (port 9910): handshake, pings,
-product name, input names and aux sources, and accepts "set aux source"
-(CAuS), printing every change.
+product name, input names, aux sources and tally (program/preview), and
+accepts "set aux source" (CAuS), printing every change.
 
     python3 tools/mock_atem.py                 # 127.0.0.1:9910
     python3 tools/mock_atem.py --port 9911     # then use 127.0.0.1:9911 as the ATEM address
+    python3 tools/mock_atem.py --cycle 4       # program moves to the next input every 4 s
 """
 import argparse
 import socket
@@ -33,9 +34,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=9910)
+    ap.add_argument("--cycle", type=float, default=0, help="seconds between cuts (program 1, 2, 3 …); 0 = never")
+    ap.add_argument("--inputs", type=int, default=3, help="inputs the cycle runs through")
     args = ap.parse_args()
 
     aux = {i: 1 for i in range(AUX_COUNT)}
+    tally = {"program": 1, "preview": 2}
     clients = {}
     next_session = 0x8001
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -55,13 +59,26 @@ def main():
             body += command("InPr", struct.pack(">H", i) + name.encode().ljust(20, b"\0") + b"\0" * 14)
         for i, src in aux.items():
             body += command("AuxS", struct.pack(">BBH", i, 0, src))
-        return body
+        return body + tally_command()
+
+    def tally_command():
+        # Tally by source: count, then source id and state (bit 0 program, bit 1 preview).
+        body = struct.pack(">H", len(INPUTS))
+        for i in INPUTS:
+            flags = (1 if i == tally["program"] else 0) | (2 if i == tally["preview"] else 0)
+            body += struct.pack(">HB", i, flags)
+        return command("TlSr", body)
+
+    last_cut = time.time()
 
     last_ping = time.time()
     while True:
         try:
             data, addr = s.recvfrom(2048)
         except socket.timeout:
+            data, addr = None, None
+        except ConnectionResetError:
+            # Windows: an ICMP "port unreachable" from a client that went away.
             data, addr = None, None
         if data and len(data) >= 12:
             flags = data[0] >> 3
@@ -98,6 +115,14 @@ def main():
                                 if other.ready:
                                     send_reliable(other, command("AuxS", struct.pack(">BBH", index, 0, src)))
                         i += size
+        if args.cycle and time.time() - last_cut >= args.cycle:
+            last_cut = time.time()
+            tally["program"] = tally["program"] % args.inputs + 1
+            tally["preview"] = tally["program"] % args.inputs + 1
+            print(f"Program {tally['program']}, preview {tally['preview']}", flush=True)
+            for c in list(clients.values()):
+                if c.ready:
+                    send_reliable(c, tally_command())
         if time.time() - last_ping >= 0.5:
             last_ping = time.time()
             for c in list(clients.values()):

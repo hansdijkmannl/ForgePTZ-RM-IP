@@ -24,6 +24,7 @@ struct ContentView: View {
                             .padding(.horizontal, 4).padding(.vertical, 1)
                             .background(Theme.selection, in: RoundedRectangle(cornerRadius: 2))
                         Text(app.displayName(ip)).font(Theme.valueFont(13)).foregroundStyle(Theme.value)
+                        TallyTag(state: app.tallyState(for: ip))
                     }
                 }
                 SupportButton()

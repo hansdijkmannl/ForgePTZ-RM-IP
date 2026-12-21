@@ -53,8 +53,11 @@ struct BridgeView: View {
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 3) {
                         if let ip = app.heldIP {
-                            Text(app.displayName(ip))
-                                .font(Theme.valueFont(28)).foregroundStyle(Theme.value)
+                            HStack(spacing: 10) {
+                                Text(app.displayName(ip))
+                                    .font(Theme.valueFont(28)).foregroundStyle(Theme.value)
+                                TallyTag(state: app.tallyState(for: ip))
+                            }
                             if let input = app.mapping(for: ip)?.input {
                                 Text("→ \(app.inputLabel(input))  ·  \(app.destinationTarget)")
                                     .font(Theme.labelFont(13))
@@ -335,6 +338,17 @@ struct BridgeView: View {
                     OnOffPicker(isOn: app.follow) { app.follow = $0 }
                     Spacer(minLength: 0)
                 }
+                FieldRow(title: "Camera tally") {
+                    OnOffPicker(isOn: app.tallyLamps) { app.tallyLamps = $0 }
+                        .disabled(!app.tallySupported)
+                        .opacity(app.tallySupported ? 1 : 0.5)
+                    Spacer(minLength: 0)
+                }
+                Text(app.tallySupported
+                     ? "Beta: lights each camera's own tally lamp over VISCA: red on program, green on preview, from its input in the table below. Set Tally Control to External in the camera's menu (FR7: Technical › Tally › Tally Control)."
+                     : "The Carbonite doesn't report program and preview over RossTalk, so the camera tally lamps can't follow it.")
+                    .font(.caption).foregroundStyle(app.tallyLamps && app.tallySupported ? Theme.accent : Theme.label)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let error = destinationError {
                     Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.offline)
                 } else if let note = app.routeNote, app.follow {
@@ -395,6 +409,7 @@ struct BridgeView: View {
                         Text("Camera IP").sonyLabel(9).frame(width: 120, alignment: .leading)
                         Text("Name").sonyLabel(9).frame(width: 110, alignment: .leading)
                         Text("Input").sonyLabel(9).frame(width: 170, alignment: .leading)
+                        Text("Tally").sonyLabel(9).frame(width: 34, alignment: .leading)
                         Text("Traffic").sonyLabel(9)
                     }
                 }
@@ -445,6 +460,8 @@ struct BridgeView: View {
                 app.setInput(input == 0 ? nil : input, for: mapping.ip)
             }
             .frame(width: 170)
+            tallyLamp(app.tallyState(for: mapping.ip))
+                .frame(width: 34, alignment: .leading)
             RoundedRectangle(cornerRadius: 1)
                 .fill(selected ? Theme.selection : Theme.dim)
                 .frame(width: CGFloat(min(count ?? 0, 30)) * 2, height: 6)
@@ -458,6 +475,21 @@ struct BridgeView: View {
             .help("Remove from the table")
         }
         .frame(minHeight: 26)
+    }
+
+    /// A tally lamp as drawn in the app: red program, green preview, dark otherwise.
+    private func tallyLamp(_ state: ViscaTally.Lamp, size: CGFloat = 12) -> some View {
+        let color: Color? = switch state {
+        case .program: Theme.offline
+        case .preview: Theme.online
+        case .off: nil
+        }
+        return Circle()
+            .fill(color ?? Theme.tile)
+            .overlay(Circle().strokeBorder(color == nil ? Theme.border : Color.clear))
+            .shadow(color: color ?? .clear, radius: 4)
+            .frame(width: size, height: size)
+            .help(state == .program ? "On program" : state == .preview ? "On preview" : "Not on program or preview")
     }
 
     /// The ATEM's external inputs when known, else 1…20.

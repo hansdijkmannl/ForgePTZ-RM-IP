@@ -47,6 +47,9 @@ final class RMSelection {
     private(set) var interfaces: [Interface] = []
     /// Members of our bridge, empty when it isn't there.
     private(set) var bridgeMembers: [String] = []
+    /// Source port of this app's own VISCA (the tally lamps): those packets are
+    /// not the panel's and are left out of the selection.
+    @ObservationIgnored var ownSourcePort: UInt16 = 0
     private(set) var listening = false
     private(set) var panels: [Panel] = []
     /// Cameras seen receiving commands, with their packets in the last window.
@@ -67,6 +70,11 @@ final class RMSelection {
         networkSide = defaults.string(forKey: "rm.networkSide") ?? ""
         enabled = defaults.bool(forKey: "rm.enabled")
         refreshInterfaces()
+    }
+
+    /// Starts listening when it was on last time. Called once the owner has set
+    /// `ownSourcePort`.
+    func resume() {
         if enabled { start() }
     }
 
@@ -216,6 +224,7 @@ final class RMSelection {
         error = nil
         stopping = false
         let detector = SelectionDetector()
+        detector.ignoredSourcePort = ownSourcePort
         self.detector = detector
 
         let process = Process()
@@ -349,6 +358,8 @@ final class SelectionDetector: @unchecked Sendable {
     /// the others next to nothing), so the window has to hold a few of those.
     var window: TimeInterval = 1.5
     var minPackets = 2
+    /// Set before feeding starts; packets from this source port are skipped.
+    var ignoredSourcePort: UInt16 = 0
     var margin = 2
     /// A packet within this time of one the other way is an answer to it.
     private let replyTime: TimeInterval = 0.005
@@ -396,6 +407,8 @@ final class SelectionDetector: @unchecked Sendable {
         guard parts.count >= 5, parts[1] == "IP", parts[3] == ">",
               let time = TimeInterval(parts[0]),
               let src = Self.address(parts[2]), let dst = Self.address(parts[4].dropLast()) else { return }
+        // Our own tally commands to the cameras: not panel traffic.
+        if ignoredSourcePort != 0, parts[2].hasSuffix(".\(ignoredSourcePort)") { return }
         lock.lock()
         defer { lock.unlock() }
         // Initiator or replier: does it closely follow a packet the other way?
