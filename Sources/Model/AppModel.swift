@@ -35,6 +35,8 @@ final class AppModel {
     let ross = RossTalkClient()
     /// The Setup tab: controllers and cameras found on the network.
     let finder = DeviceFinder()
+    /// The cameras' own tally lamps, over VISCA.
+    @ObservationIgnored let tally = ViscaTally()
 
     private let defaults = UserDefaults.standard
 
@@ -60,6 +62,8 @@ final class AppModel {
     var rossAux: Int { didSet { defaults.set(rossAux, forKey: "ross.aux"); applyIfNeeded() } }
     /// Route the selection (off: only show it).
     var follow: Bool { didSet { defaults.set(follow, forKey: "atem.follow"); applyIfNeeded() } }
+    /// Light the cameras' tally lamps from the switcher: red program, green preview.
+    var tallyLamps: Bool { didSet { defaults.set(tallyLamps, forKey: "tally.lamps"); updateTally() } }
 
     /// The panel's selection, held steady: a new camera counts once it has
     /// stayed selected for `holdTime`; no selection keeps the last.
@@ -72,6 +76,7 @@ final class AppModel {
     @ObservationIgnored private var candidate: (ip: String, since: Date)?
     @ObservationIgnored private var lastSentKey: String?
     @ObservationIgnored private var tick: Timer?
+    @ObservationIgnored private var tallyRefresh: Timer?
 
     init() {
         if let data = defaults.data(forKey: "mappings"),
@@ -90,9 +95,16 @@ final class AppModel {
         let storedRossAux = defaults.integer(forKey: "ross.aux")
         rossAux = storedRossAux > 0 ? storedRossAux : 1
         follow = defaults.object(forKey: "atem.follow") as? Bool ?? true
+        tallyLamps = defaults.bool(forKey: "tally.lamps")
+        rm.ownSourcePort = tally?.localPort ?? 0
+        rm.resume()
         connectDestination()
         tick = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.update() }
+        }
+        // A Sony camera turns a lamp off after 15 s without "on".
+        tallyRefresh = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            self?.tally?.refresh()
         }
     }
 
@@ -203,6 +215,7 @@ final class AppModel {
 
     func removeMapping(ip: String) {
         mappings.removeAll { $0.ip == ip }
+        tally?.forget(except: Set(mappings.map(\.ip)))
     }
 
     func setInput(_ input: Int?, for ip: String) {
@@ -224,6 +237,7 @@ final class AppModel {
         }
         updateHold()
         applyIfNeeded()
+        updateTally()
     }
 
     private func updateHold() {
@@ -266,6 +280,44 @@ final class AppModel {
         routeNote = nil
     }
 
+    // MARK: - Tally lamps
+
+    /// The ATEM and vMix report program and preview; RossTalk can't.
+    var tallySupported: Bool { destination != .ross }
+
+    /// What the switcher has a camera on, from its input in the table: shown in
+    /// the app whether or not the camera lamps follow it.
+    func tallyState(for ip: String?) -> ViscaTally.Lamp {
+        guard let ip, tallySupported, destinationConnected, let input = mapping(for: ip)?.input else { return .off }
+        let (program, preview): (Set<Int>, Set<Int>) = switch destination {
+        case .atem: (atem.program, atem.preview)
+        case .vmix: (vmix.tallyProgram, vmix.tallyPreview)
+        case .ross: ([], [])
+        }
+        if program.contains(input) { return .program }
+        if preview.contains(input) { return .preview }
+        return .off
+    }
+
+    /// What the camera's own lamps show: the tally, when camera tally is on.
+    func lamp(for ip: String) -> ViscaTally.Lamp {
+        tallyLamps ? tallyState(for: ip) : .off
+    }
+
+    @ObservationIgnored private var lampsLit = false
+
+    /// Sends what changed; with tally off, puts out what this app lit.
+    private func updateTally() {
+        guard let tally else { return }
+        guard tallyLamps, tallySupported else {
+            if lampsLit { tally.releaseAll(); lampsLit = false }
+            return
+        }
+        lampsLit = true
+        // Every camera in the table, so one taken off its input goes dark too.
+        for m in mappings { tally.set(lamp(for: m.ip), for: m.ip) }
+    }
+
     private func saveMappings() {
         if let data = try? JSONEncoder().encode(mappings) { defaults.set(data, forKey: "mappings") }
     }
@@ -286,6 +338,7 @@ final class AppModel {
     }
 
     func stopAll() {
+        tally?.releaseAll()
         rm.stop()
         atem.disconnect()
         vmix.disconnect()

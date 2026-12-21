@@ -4,7 +4,8 @@ import Observation
 
 /// Minimal ATEM client: speaks just enough of the switcher's UDP protocol
 /// (port 9910) to stay connected, read input names and aux sources, and set
-/// an aux output's source (`CAuS`). Nothing else is ever sent.
+/// an aux output's source (`CAuS`), and follow program and preview (tally).
+/// The only command it ever sends is "set aux source".
 @MainActor @Observable
 final class ATEMSwitcher {
     private(set) var connected = false
@@ -15,6 +16,10 @@ final class ATEMSwitcher {
     private(set) var inputNames: [Int: String] = [:]
     /// Source on each aux output (0-based aux index → source id), as the switcher reports it.
     private(set) var auxSources: [Int: Int] = [:]
+    /// Sources on program and preview (keyers included), from tally by source.
+    private(set) var program: Set<Int> = []
+    private(set) var preview: Set<Int> = []
+    @ObservationIgnored private var hasSourceTally = false
     /// Goes up with every new connection, so "send again after reconnecting" can be noticed.
     private(set) var generation = 0
 
@@ -74,6 +79,9 @@ final class ATEMSwitcher {
     private func markDisconnected() {
         connected = false
         auxSources = [:]
+        program = []
+        preview = []
+        hasSourceTally = false
     }
 
     private func openConnection() {
@@ -182,6 +190,23 @@ final class ATEMSwitcher {
             // Aux source: aux index, unused byte, source id.
             let aux = Int(body[0]), source = u16(2)
             if auxSources[aux] != source { auxSources[aux] = source }
+        case "TlSr":
+            // Tally by source: count, then source id and state (bit 0 program, bit 1 preview).
+            hasSourceTally = true
+            var pgm = Set<Int>(), pvw = Set<Int>()
+            for k in 0..<u16(0) {
+                let at = 2 + 3 * k
+                guard body.count > at + 2 else { break }
+                let source = u16(at), state = body[at + 2]
+                if state & 0x01 != 0 { pgm.insert(source) }
+                if state & 0x02 != 0 { pvw.insert(source) }
+            }
+            if program != pgm { program = pgm }
+            if preview != pvw { preview = pvw }
+        case "PrgI" where !hasSourceTally && body.first == 0:
+            if program != [u16(2)] { program = [u16(2)] }
+        case "PrvI" where !hasSourceTally && body.first == 0:
+            if preview != [u16(2)] { preview = [u16(2)] }
         default:
             break
         }

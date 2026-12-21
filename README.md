@@ -10,7 +10,8 @@ its cameras, as an alternative to Sony's Windows-only setup tool:
 - **Bridge** (second function): sees which camera is selected on the RM-IP500
   and routes that camera's input to an **ATEM AUX** output, so a monitor on the
   AUX always shows the camera the operator is controlling. **vMix** (Preview or
-  Output 2–4) and **Ross Carbonite** (aux bus) are in beta.
+  Output 2–4) and **Ross Carbonite** (aux bus) are in beta. It can also light
+  the **cameras' own tally lamps** from the ATEM or vMix (beta).
 
 Part of the ForgePTZ family, but it runs on its own: no other software needed.
 
@@ -102,6 +103,29 @@ The vMix and Carbonite destinations have only been tested against the mocks in
 `tools/`. If you use one with a real vMix or Carbonite, please say in an issue
 whether it works.
 
+### Camera tally (beta)
+
+With **Camera tally** on, each camera's own tally lamp follows the switcher:
+red when its input is on program, green on preview. The input is the one in
+the **Cameras → inputs** table; the app shows the same lamp in that table, and
+PGM or PVW next to the selected camera.
+
+- Program and preview come from the ATEM (tally by source) or from vMix's TCP
+  API (port 8099, `SUBSCRIBE TALLY`). RossTalk can't report them, so a
+  Carbonite can't drive the lamps.
+- The lamps are set over VISCA over IP (UDP 52381), no camera password
+  needed: red `8x 01 7E 01 0A 00 0p FF`, green `8x 01 7E 04 1A 00 0p FF`
+  (p = 2 on, 3 off). A camera turns a lamp off after 15 s without "on", so lit
+  lamps are sent again every 10 s. Turning Camera tally off, or quitting, puts
+  out what the app lit.
+- In each camera, set **Tally Control** to **External** (FR7: Technical ›
+  Tally › Tally Control), and make sure VISCA over IP is on.
+- The app's own VISCA goes out from one fixed port and is left out of the
+  RM-IP500 selection.
+
+Not yet tested on real cameras: please say in an issue whether it works on
+yours.
+
 ### Wiring
 
 A Mac normally doesn't see traffic between two other devices, so the panel's
@@ -181,10 +205,15 @@ Everything runs on this Mac. Nothing is sent to real devices.
 ```bash
 python3 tools/mock_rmip.py      # Setup: fake RM-IP500 and two cameras (--locked: Update Mode off)
 python3 tools/mock_panel.py     # Bridge: fake RM-IP500 traffic on the loopback interface
-python3 tools/mock_atem.py      # Bridge: fake ATEM on 127.0.0.1:9910
-python3 tools/mock_vmix.py      # Bridge: fake vMix Web API on 127.0.0.1:8088
+python3 tools/mock_atem.py      # Bridge: fake ATEM on 127.0.0.1:9910 (--cycle 4: cuts every 4 s)
+python3 tools/mock_vmix.py      # Bridge: fake vMix on 127.0.0.1:8088 and TCP 8099 (--cycle 4)
 python3 tools/mock_carbonite.py # Bridge: fake Ross Carbonite (RossTalk) on 127.0.0.1:7788
+python3 tools/mock_camera.py    # Tally: fake cameras on 127.0.0.11-14 that print their lamps
 ```
+
+`mock_camera.py` needs the extra loopback addresses on macOS
+(`sudo ifconfig lo0 alias 127.0.0.11`, and so on); on Windows they just work.
+Without it, `tcpdump -i lo0 -x udp dst port 52381` shows the tally commands too.
 
 The fake panel sends to 127.0.0.11–14 over the loopback interface `lo0`.
 The app only offers `lo0` as an adapter after this, with the app closed:
@@ -207,8 +236,9 @@ cameras 127.0.0.11–14 an input. Each mock prints every change it receives.
 | `Sources/Net/ATEMSwitcher.swift` | Bridge: minimal ATEM client (input names, AUX sources, set AUX) |
 | `Sources/Net/VMixClient.swift` | Bridge: vMix Web API client (input names, preview, set preview or output) |
 | `Sources/Net/RossTalkClient.swift` | Bridge: RossTalk client for a Ross Carbonite (set aux) |
+| `Sources/Net/ViscaTally.swift` | Bridge: the cameras' tally lamps over VISCA |
 | `Sources/Model/AppModel.swift` | Bridge: selection → camera table → destination |
-| `tools/` | mock panel, ATEM, vMix, Carbonite and RM-IP500 for testing; `make_icon.sh` draws the app icon |
+| `tools/` | mock panel, ATEM, vMix, Carbonite, cameras and RM-IP500 for testing; `make_icon.sh` draws the app icon |
 
 ## License
 

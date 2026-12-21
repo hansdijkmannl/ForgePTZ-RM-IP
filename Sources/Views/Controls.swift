@@ -176,3 +176,19 @@ struct StripSection<Content: View>: View {
         .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
     }
 }
+
+/// "PGM" in red or "PVW" in green, for a camera on program or preview.
+struct TallyTag: View {
+    let state: ViscaTally.Lamp
+
+    var body: some View {
+        if state != .off {
+            Text(state == .program ? "PGM" : "PVW")
+                .font(Theme.labelFont(11)).tracking(0.8)
+                .foregroundStyle(state == .program ? Color.white : Color.black)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(state == .program ? Theme.offline : Theme.online, in: RoundedRectangle(cornerRadius: 3))
+                .help(state == .program ? "On program" : "On preview")
+        }
+    }
+}
