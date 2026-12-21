@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgePTZ.RMIP"
+             xmlns:v="using:ForgePTZ.RMIP.Views"
+             x:Class="ForgePTZ.RMIP.Views.DeviceEditorView"
+             x:DataType="vm:DeviceEditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.key">
+      <Setter Property="Width" Value="150" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer>
+    <StackPanel>
+      <Border Classes="sectionbar">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="sectiontitle" Text="{Binding Title}" />
+          <TextBlock Grid.Column="1" Classes="label" Text="{Binding Kind}" FontSize="10" />
+        </Grid>
+      </Border>
+      <Border Classes="sectionbody">
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="MODEL" /><TextBlock Classes="value" Text="{Binding Device.Model}" /></StackPanel>
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="MAC ADDRESS" /><SelectableTextBlock Classes="value" Text="{Binding Device.Mac}" FontFamily="{StaticResource Condensed}" FontSize="14" /></StackPanel>
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="SOFTWARE" /><TextBlock Classes="value" Text="{Binding SoftVersion}" /></StackPanel>
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="{Binding WritableLabel}" /><TextBlock Classes="value" Text="{Binding WritableText}" Foreground="{Binding WritableBrush}" /></StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Background="{StaticResource Panel}" Padding="9" IsVisible="{Binding Locked}">
+        <StackPanel>
+          <v:UpdateModeBanner IsVisible="{Binding LockedController}" CheckAgain="{Binding CheckAgainCommand}" />
+          <TextBlock Classes="caption warn" IsVisible="{Binding LockedCamera}"
+                     Text="This camera doesn't accept network settings right now. Check its network setting switch or menu, then search again." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="NETWORK" /></Border>
+      <Border Classes="sectionbody">
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="NAME" />
+            <TextBox Classes="cell" Width="240" Text="{Binding Name}" IsEnabled="{Binding Device.Writable}" /></StackPanel>
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="IP ADDRESS" />
+            <TextBox Classes="cell" Width="240" Text="{Binding Ip}" IsEnabled="{Binding Device.Writable}" /></StackPanel>
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="SUBNET MASK" />
+            <TextBox Classes="cell" Width="240" Text="{Binding Mask}" IsEnabled="{Binding Device.Writable}" /></StackPanel>
+          <StackPanel Orientation="Horizontal"><TextBlock Classes="label key" Text="GATEWAY" />
+            <TextBox Classes="cell" Width="240" Text="{Binding Gateway}" IsEnabled="{Binding Device.Writable}" /></StackPanel>
+          <ItemsControl ItemsSource="{Binding Problems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Classes="caption error" Text="{Binding StringFormat='⚠  {0}'}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid ColumnDefinitions="110,*,Auto,140" Margin="0,4,0,0">
+            <Button Classes="tile" Content="REVERT" Command="{Binding RevertCommand}" IsEnabled="{Binding CanRevert}" HorizontalAlignment="Stretch" />
+            <ProgressBar Grid.Column="2" IsIndeterminate="True" Width="60" Margin="0,0,8,0" IsVisible="{Binding Sending}" />
+            <Button Grid.Column="3" Classes="tile primary" Content="UPLOAD…" IsEnabled="{Binding CanUpload}"
+                    HorizontalAlignment="Stretch" Click="Upload" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="sectionbar" IsVisible="{Binding Device.IsController}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="sectiontitle" Text="BUTTONS" />
+          <TextBlock Grid.Column="1" Classes="label" Text="CAMERA TABLE" FontSize="10" />
+        </Grid>
+      </Border>
+      <Border Classes="sectionbody" IsVisible="{Binding Device.IsController}">
+        <Grid ColumnDefinitions="*,170">
+          <TextBlock Classes="caption" Foreground="{StaticResource Value}" Text="Which camera is on which button" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="tile" Content="CAMERA TABLE…" HorizontalAlignment="Stretch" Click="OpenCameraTable" />
+        </Grid>
+      </Border>
+
+      <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="EVERYTHING THE DEVICE REPORTED" /></Border>
+      <Border Classes="sectionbody">
+        <ItemsControl ItemsSource="{Binding Fields}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReportedField">
+              <StackPanel Orientation="Horizontal" Margin="0,2">
+                <TextBlock Classes="label key" Text="{Binding Key}" />
+                <SelectableTextBlock Classes="value" Text="{Binding Value}" FontFamily="{StaticResource Condensed}" FontSize="14" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -59,13 +59,17 @@ def main():
 
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+    if hasattr(socket, "SO_REUSEPORT"):  # not on Windows
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     s.bind(("", PORT))
     print(f"Fake RM-IP500 + cameras on UDP {PORT}", flush=True)
 
     while True:
-        data, addr = s.recvfrom(4096)
+        try:
+            data, addr = s.recvfrom(4096)
+        except ConnectionResetError:  # Windows: ICMP "port unreachable" from a host that went away
+            continue
         target = addr if args.reply_to_sender else (args.broadcast, PORT)
         if not data.startswith(b"\x02"):
             continue

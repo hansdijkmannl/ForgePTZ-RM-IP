@@ -16,3 +16,8 @@ DerivedData/
 .idea/
 xcuserdata/
 dist/
+
+# .NET build output
+windows/**/bin/
+windows/**/obj/
+windows/publish/

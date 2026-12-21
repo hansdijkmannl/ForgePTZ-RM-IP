@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgePTZ.RMIP"
+             xmlns:v="using:ForgePTZ.RMIP.Views"
+             x:Class="ForgePTZ.RMIP.Views.SetupView"
+             x:DataType="vm:SetupViewModel">
+  <!-- Find RM-IP500 controllers and cameras, and change their network settings. -->
+  <Grid ColumnDefinitions="300,1,*">
+    <!-- Device list -->
+    <DockPanel Background="{StaticResource Panel}">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,6,*" Margin="9">
+        <Button Classes="tile primary" Content="{Binding SearchTitle}" Command="{Binding SearchCommand}"
+                IsEnabled="{Binding CanSearch}" HorizontalAlignment="Stretch"
+                ToolTip.Tip="Find controllers and cameras on this PC's networks (Ctrl+R)" HotKey="Ctrl+R" />
+        <Button Grid.Column="2" Classes="tile" Content="EXPORT CSV" IsEnabled="{Binding CanExport}"
+                HorizontalAlignment="Stretch" Click="ExportCsv" />
+      </Grid>
+      <v:UpdateModeBanner DockPanel.Dock="Top" Compact="True" Margin="9,0,9,9" IsVisible="{Binding AnyLocked}"
+                          CheckAgain="{Binding SearchCommand}" />
+      <TextBlock DockPanel.Dock="Bottom" Classes="label" FontSize="10" Margin="9" Text="{Binding LastSearchText}" />
+      <TextBlock DockPanel.Dock="Bottom" Classes="caption error" Margin="9,0" Text="{Binding Error}"
+                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ScrollViewer>
+        <StackPanel>
+          <!-- Empty state -->
+          <StackPanel Margin="20" Spacing="8" HorizontalAlignment="Center" IsVisible="{Binding IsEmpty}">
+            <TextBlock Classes="label" Text="SEARCHING…" HorizontalAlignment="Center" IsVisible="{Binding !CanSearch}" />
+            <StackPanel Spacing="8" IsVisible="{Binding ShowEmptyNote}">
+              <TextBlock Classes="label" Text="NO DEVICES FOUND" Foreground="{StaticResource Value}" HorizontalAlignment="Center" />
+              <TextBlock Classes="caption" TextAlignment="Center"
+                         Text="Connect this PC to the same network segment as the RM-IP500 and cameras, then search again." />
+            </StackPanel>
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding !IsEmpty}">
+            <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="{Binding ControllersTitle}" /></Border>
+            <Border Classes="sectionbody">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="label" Text="NONE FOUND" IsVisible="{Binding !HasControllers}" />
+                <ItemsControl ItemsSource="{Binding ControllerRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DeviceRowViewModel">
+                      <v:DeviceRowView Margin="0,0,0,2" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="{Binding CamerasTitle}" /></Border>
+            <Border Classes="sectionbody">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="label" Text="NONE FOUND" IsVisible="{Binding !HasCameras}" />
+                <ItemsControl ItemsSource="{Binding CameraRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DeviceRowViewModel">
+                      <v:DeviceRowView Margin="0,0,0,2" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+
+    <Rectangle Grid.Column="1" Fill="{StaticResource Border}" />
+
+    <!-- Selected device -->
+    <Panel Grid.Column="2" Background="{StaticResource Background}">
+      <TextBlock Classes="label" Text="SELECT A CONTROLLER OR CAMERA" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNull}}" />
+      <v:DeviceEditorView DataContext="{Binding Editor}"
+                          IsVisible="{Binding $parent[UserControl].((vm:SetupViewModel)DataContext).Editor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Panel>
+  </Grid>
+</UserControl>

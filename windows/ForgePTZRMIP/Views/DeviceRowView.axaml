@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgePTZ.RMIP"
+             x:Class="ForgePTZ.RMIP.Views.DeviceRowView"
+             x:DataType="vm:DeviceRowViewModel">
+  <Button Command="{Binding SelectCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+          Padding="7,5" CornerRadius="3" BorderThickness="1"
+          Background="{Binding Background}" BorderBrush="{Binding BorderBrush}">
+    <Grid ColumnDefinitions="22,*,Auto">
+      <TextBlock Text="{Binding Icon}" Foreground="{Binding DetailBrush}" FontSize="14" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Spacing="1">
+        <TextBlock Classes="value" Text="{Binding Title}" Foreground="{Binding Foreground}" FontSize="15" />
+        <TextBlock Classes="label" Text="{Binding Detail}" Foreground="{Binding DetailBrush}" FontSize="10.5" />
+      </StackPanel>
+      <Border Grid.Column="2" IsVisible="{Binding ShowTag}" CornerRadius="2" Padding="4,0" BorderThickness="1"
+              VerticalAlignment="Center" Background="{Binding TagBackground}" BorderBrush="{Binding TagBorder}"
+              ToolTip.Tip="{Binding TagTip}">
+        <TextBlock Classes="label" Text="{Binding Tag}" Foreground="{Binding TagForeground}" FontSize="9.5" />
+      </Border>
+      <Ellipse Grid.Column="2" IsVisible="{Binding ShowDot}" Width="7" Height="7" Fill="{StaticResource Online}"
+               VerticalAlignment="Center" ToolTip.Tip="Accepts settings" />
+    </Grid>
+  </Button>
+</UserControl>

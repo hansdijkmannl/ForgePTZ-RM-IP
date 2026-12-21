@@ -1,0 +1,151 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ForgePTZ.RMIP.App"
+             RequestedThemeVariant="Dark">
+  <!-- The ForgePTZ look, borrowed from the Sony Venice / FX status and menu
+       screens: black background, small grey caps labels, large white values,
+       thin tile borders and an amber selection cursor. -->
+  <Application.Resources>
+    <Color x:Key="BackgroundColor">#000000</Color>
+    <SolidColorBrush x:Key="Background" Color="#000000" />
+    <SolidColorBrush x:Key="Panel" Color="#121212" />
+    <SolidColorBrush x:Key="Tile" Color="#1C1C1C" />
+    <SolidColorBrush x:Key="Border" Color="#383838" />
+    <SolidColorBrush x:Key="Label" Color="#8C8C8C" />
+    <SolidColorBrush x:Key="Value" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Dim" Color="#595959" />
+    <SolidColorBrush x:Key="Accent" Color="#FAA821" />
+    <SolidColorBrush x:Key="SectionBar" Color="#292929" />
+    <SolidColorBrush x:Key="SectionTitle" Color="#EBEBEB" />
+    <SolidColorBrush x:Key="Online" Color="#4DD966" />
+    <SolidColorBrush x:Key="Offline" Color="#E6382F" />
+    <SolidColorBrush x:Key="Selection" Color="#59B3FF" />
+    <FontFamily x:Key="Condensed">Bahnschrift, Segoe UI, Arial Narrow</FontFamily>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{StaticResource Background}" />
+      <Setter Property="FontFamily" Value="Segoe UI" />
+    </Style>
+
+    <!-- Small grey caps label. -->
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontFamily" Value="{StaticResource Condensed}" />
+      <Setter Property="FontStretch" Value="Condensed" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{StaticResource Label}" />
+      <Setter Property="LetterSpacing" Value="0.6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontFamily" Value="{StaticResource Condensed}" />
+      <Setter Property="FontStretch" Value="SemiCondensed" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="{StaticResource Value}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource Label}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.caption.warn">
+      <Setter Property="Foreground" Value="{StaticResource Accent}" />
+    </Style>
+    <Style Selector="TextBlock.caption.error">
+      <Setter Property="Foreground" Value="{StaticResource Offline}" />
+    </Style>
+    <Style Selector="TextBlock.caption.ok">
+      <Setter Property="Foreground" Value="{StaticResource Online}" />
+    </Style>
+
+    <!-- Tile buttons: dark cells with a thin border; .primary fills them amber. -->
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="{StaticResource Tile}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Foreground" Value="{StaticResource Value}" />
+      <Setter Property="FontFamily" Value="{StaticResource Condensed}" />
+      <Setter Property="FontStretch" Value="Condensed" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.tile:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#262626" />
+      <Setter Property="BorderBrush" Value="#4A4A4A" />
+      <Setter Property="Foreground" Value="{StaticResource Value}" />
+    </Style>
+    <Style Selector="Button.tile.primary">
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#000000" />
+    </Style>
+    <Style Selector="Button.tile.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFB838" />
+      <Setter Property="Foreground" Value="#000000" />
+    </Style>
+    <Style Selector="Button.tile:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Tile}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+      <Setter Property="Foreground" Value="{StaticResource Dim}" />
+    </Style>
+
+    <!-- Value cells: text boxes and drop-downs drawn as tiles. -->
+    <Style Selector="TextBox.cell">
+      <Setter Property="Background" Value="{StaticResource Tile}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Foreground" Value="{StaticResource Value}" />
+      <Setter Property="FontFamily" Value="{StaticResource Condensed}" />
+      <Setter Property="FontStretch" Value="SemiCondensed" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="7,3" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ComboBox.cell">
+      <Setter Property="Background" Value="{StaticResource Tile}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Foreground" Value="{StaticResource Value}" />
+      <Setter Property="FontFamily" Value="{StaticResource Condensed}" />
+      <Setter Property="FontStretch" Value="SemiCondensed" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- Section title bar: a lighter band with bright caps text and an amber edge. -->
+    <Style Selector="Border.sectionbar">
+      <Setter Property="Background" Value="{StaticResource SectionBar}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="Padding" Value="9,5" />
+    </Style>
+    <Style Selector="Border.sectionbar TextBlock.sectiontitle">
+      <Setter Property="FontFamily" Value="{StaticResource Condensed}" />
+      <Setter Property="FontStretch" Value="Condensed" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="LetterSpacing" Value="0.8" />
+      <Setter Property="Foreground" Value="{StaticResource SectionTitle}" />
+    </Style>
+    <Style Selector="Border.sectionbody">
+      <Setter Property="Background" Value="{StaticResource Panel}" />
+      <Setter Property="Padding" Value="9,7,9,8" />
+    </Style>
+  </Application.Styles>
+</Application>

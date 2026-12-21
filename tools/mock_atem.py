@@ -63,6 +63,9 @@ def main():
             data, addr = s.recvfrom(2048)
         except socket.timeout:
             data, addr = None, None
+        except ConnectionResetError:
+            # Windows: an ICMP "port unreachable" from a client that went away.
+            data, addr = None, None
         if data and len(data) >= 12:
             flags = data[0] >> 3
             if flags & 0x02:  # hello

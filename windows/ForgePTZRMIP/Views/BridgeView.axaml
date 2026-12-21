@@ -1,0 +1,188 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgePTZ.RMIP"
+             xmlns:b="using:ForgePTZ.RMIP.Bridge"
+             xmlns:v="using:ForgePTZ.RMIP.Views"
+             x:Class="ForgePTZ.RMIP.Views.BridgeView"
+             x:DataType="vm:BridgeViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.key">
+      <Setter Property="Width" Value="130" />
+    </Style>
+  </UserControl.Styles>
+  <!-- The RM-IP500's selection routes a switcher output: status, how the PC
+       taps the panel's traffic, the destination, and the camera → input table. -->
+  <ScrollViewer>
+    <StackPanel>
+      <!-- Status -->
+      <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="SELECTED ON RM-IP500" /></Border>
+      <Border Classes="sectionbody">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+              <TextBlock Classes="value" FontSize="30" Text="{Binding SelectedTitle}" Foreground="{Binding SelectedBrush}" />
+              <TextBlock Classes="label" FontSize="13" Text="{Binding SelectedDetail}" Foreground="{Binding SelectedDetailBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
+              <v:StatusLamp HorizontalAlignment="Right" Title="{Binding ListenTitle}" Lamp="{Binding ListenBrush}" />
+              <v:StatusLamp HorizontalAlignment="Right" Title="{Binding DestinationTitle}" Lamp="{Binding DestinationBrush}" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="caption" Text="{Binding RmError}" Foreground="{Binding RmErrorBrush}" IsVisible="{Binding HasRmError}" />
+          <Button Classes="tile primary" Content="GET NPCAP" HorizontalAlignment="Left" Command="{Binding OpenNpcapCommand}"
+                  IsVisible="{Binding NpcapMissing}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Connection -->
+      <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="CONNECTION" /></Border>
+      <Border Classes="sectionbody">
+        <StackPanel Spacing="8">
+          <v:ChoicePicker CellHeight="26" Items="{x:Static vm:BridgeViewModel.TapChoices}" SelectedValue="{Binding TapValue}" />
+          <TextBlock Classes="caption" Text="{Binding TapText}" />
+          <v:WiringDiagram Height="210" Tap="{Binding Rm.Tap}" Port="{Binding DiagramPort}" Link="{Binding DiagramLink}"
+                           BridgeOn="{Binding DiagramBridgeOn}" />
+          <Button Background="Transparent" BorderThickness="0" Padding="0" Command="{Binding ToggleStepsCommand}">
+            <TextBlock Classes="label" Text="{Binding StepsToggle}" />
+          </Button>
+          <StackPanel Spacing="3" IsVisible="{Binding ShowSteps}">
+            <ItemsControl ItemsSource="{Binding Steps}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="caption" Foreground="{StaticResource Value}" Text="{Binding StringFormat='•  {0}'}" Margin="0,1" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption warn" IsVisible="{Binding IsBridgeTap}" Margin="0,4,0,0"
+                       Text="⚠  While bridged, the RM-IP500 only reaches the cameras through this PC: if the PC sleeps, shuts down or the bridge is removed, the panel loses its cameras." />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Adapter -->
+      <Border Classes="sectionbar">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="sectiontitle" Text="{Binding AdapterSectionTitle}" />
+          <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="2,0" Command="{Binding RefreshAdaptersCommand}"
+                  ToolTip.Tip="Look for adapters again">
+            <TextBlock Text="⟳" Foreground="{StaticResource Label}" FontSize="14" />
+          </Button>
+        </Grid>
+      </Border>
+      <Border Classes="sectionbody">
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsBridgeTap}">
+            <TextBlock Classes="label key" Text="NETWORK BRIDGE" />
+            <Ellipse Width="7" Height="7" Fill="{Binding BridgeBrush}" VerticalAlignment="Center" />
+            <TextBlock Classes="caption" Text="{Binding BridgeStatus}" VerticalAlignment="Center" Width="300" />
+            <Button Classes="tile" Content="OPEN NETWORK CONNECTIONS" Command="{Binding OpenNetworkConnectionsCommand}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="130,16,*">
+            <TextBlock Classes="label" Text="{Binding AdapterTitle}" />
+            <Ellipse Grid.Column="1" Width="7" Height="7" Fill="{Binding AdapterLinkBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="2" Classes="cell" ItemsSource="{Binding AdapterChoices}" SelectedValueBinding="{Binding Value, DataType=b:Choice}" SelectedValue="{Binding AdapterValue}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Listen -->
+      <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="SELECTION" /></Border>
+      <Border Classes="sectionbody">
+        <Grid ColumnDefinitions="190,*">
+          <Button Classes="tile" Classes.primary="{Binding ListenPrimary}" Content="{Binding ListenButton}"
+                  HorizontalAlignment="Stretch" Command="{Binding ToggleListenCommand}" IsEnabled="{Binding CanListen}" />
+          <TextBlock Grid.Column="1" Classes="label" FontSize="10" HorizontalAlignment="Right" Text="{Binding LastPacketText}" />
+        </Grid>
+      </Border>
+
+      <!-- Destination -->
+      <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="DESTINATION" /></Border>
+      <Border Classes="sectionbody">
+        <StackPanel Spacing="6">
+          <v:ChoicePicker CellHeight="26" Items="{x:Static vm:BridgeViewModel.DestinationChoices}" SelectedValue="{Binding DestinationValue}" />
+          <TextBlock Classes="caption warn" Text="{Binding BetaText}" IsVisible="{Binding IsBeta}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="label key" Text="ADDRESS" />
+            <TextBox Classes="cell" Width="190" Text="{Binding HostField}" PlaceholderText="{Binding AddressPrompt}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding ConnectCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Classes="tile" Classes.primary="{Binding !HasHost}" Width="110" Content="{Binding ConnectTitle}" Command="{Binding ConnectCommand}" />
+            <Button Classes="tile" Width="110" Content="DISCONNECT" Command="{Binding DisconnectDestinationCommand}" IsVisible="{Binding HasHost}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAtem}">
+            <TextBlock Classes="label key" Text="AUX OUTPUT" />
+            <ComboBox Classes="cell" Width="280" ItemsSource="{Binding AuxChoices}" SelectedValueBinding="{Binding Value, DataType=b:Choice}" SelectedValue="{Binding AuxValue}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsVMix}">
+            <TextBlock Classes="label key" Text="VMIX TARGET" />
+            <v:ChoicePicker Width="380" Items="{x:Static vm:BridgeViewModel.VMixTargets}" SelectedValue="{Binding VMixTargetValue}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRoss}">
+            <TextBlock Classes="label key" Text="AUX BUS" />
+            <ComboBox Classes="cell" Width="140" ItemsSource="{x:Static vm:BridgeViewModel.RossAuxChoices}" SelectedValueBinding="{Binding Value, DataType=b:Choice}" SelectedValue="{Binding RossAuxValue}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="label key" Text="FOLLOW RM-IP500" />
+            <v:ChoicePicker Width="150" Items="{x:Static vm:BridgeViewModel.OnOff}" SelectedValue="{Binding FollowValue}" />
+          </StackPanel>
+          <TextBlock Classes="caption" Text="{Binding RouteLine}" Foreground="{Binding RouteBrush}"
+                     IsVisible="{Binding RouteLine, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="caption" Text="{Binding RossReply}"
+                     IsVisible="{Binding RossReply, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Cameras -->
+      <Border Classes="sectionbar"><TextBlock Classes="sectiontitle" Text="CAMERAS → INPUTS" /></Border>
+      <Border Classes="sectionbody">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="caption" IsVisible="{Binding !HasCameras}"
+                     Text="Cameras the RM-IP500 talks to appear here by themselves once listening. You can also add one by IP address." />
+          <Grid ColumnDefinitions="22,130,130,200,70,*" IsVisible="{Binding HasCameras}">
+            <TextBlock Grid.Column="1" Classes="label" FontSize="10" Text="CAMERA IP" />
+            <TextBlock Grid.Column="2" Classes="label" FontSize="10" Text="NAME" />
+            <TextBlock Grid.Column="3" Classes="label" FontSize="10" Text="INPUT" />
+            <TextBlock Grid.Column="4" Classes="label" FontSize="10" Text="TRAFFIC" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding M.Cameras}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="b:CameraRow">
+                <Grid ColumnDefinitions="22,130,130,200,70,*" Margin="0,2">
+                  <Ellipse Width="12" Height="12" HorizontalAlignment="Left" StrokeThickness="1"
+                           Stroke="{StaticResource Border}" Fill="{StaticResource Selection}" Opacity="1"
+                           IsVisible="{Binding IsSelected}" ToolTip.Tip="Selected on the RM-IP500" />
+                  <Ellipse Width="12" Height="12" HorizontalAlignment="Left" StrokeThickness="1"
+                           Stroke="{StaticResource Border}" IsVisible="{Binding !IsSelected}" />
+                  <TextBlock Grid.Column="1" Classes="value" Text="{Binding Ip}" IsVisible="{Binding !IsSelected}" />
+                  <TextBlock Grid.Column="1" Classes="value" Text="{Binding Ip}" Foreground="{StaticResource Selection}" IsVisible="{Binding IsSelected}" />
+                  <TextBox Grid.Column="2" Classes="cell" Margin="0,0,10,0" Text="{Binding Name}" PlaceholderText="Name" />
+                  <ComboBox Grid.Column="3" Classes="cell" Margin="0,0,10,0" ItemsSource="{Binding InputChoices}" SelectedValueBinding="{Binding Value, DataType=b:Choice}" SelectedValue="{Binding InputValue}" />
+                  <Rectangle Grid.Column="4" Height="6" HorizontalAlignment="Left" Width="{Binding TrafficWidth}"
+                             Fill="{StaticResource Dim}" IsVisible="{Binding HasTraffic}" />
+                  <Rectangle Grid.Column="4" Height="6" HorizontalAlignment="Left" Width="{Binding TrafficWidth}"
+                             Fill="{StaticResource Selection}" IsVisible="{Binding IsSelected}" />
+                  <Button Grid.Column="5" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Padding="4,0"
+                          ToolTip.Tip="Remove from the table" CommandParameter="{Binding}"
+                          Command="{Binding $parent[ItemsControl].((vm:BridgeViewModel)DataContext).RemoveCameraCommand}">
+                    <TextBlock Text="✕" Foreground="{StaticResource Label}" FontSize="11" />
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <TextBox Classes="cell" Width="190" Text="{Binding NewIp}" PlaceholderText="Camera IP address">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding AddCameraCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Classes="tile" Width="130" Content="ADD CAMERA" Command="{Binding AddCameraCommand}" IsEnabled="{Binding CanAdd}" />
+          </StackPanel>
+          <TextBlock Classes="caption" Text="{Binding HoldText}" Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

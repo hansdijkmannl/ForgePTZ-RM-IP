@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ForgePTZ.RMIP"
+        xmlns:v="using:ForgePTZ.RMIP.Views"
+        x:Class="ForgePTZ.RMIP.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="ForgePTZ RM-IP"
+        Icon="avares://ForgePTZ RM-IP/Assets/AppIcon.ico"
+        Width="960" Height="860" MinWidth="800" MinHeight="640">
+  <DockPanel>
+    <!-- Header: name, the two pages, the RM selection and Support. -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource Panel}"
+            BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="12,8">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Classes="label" Text="FORGEPTZ" FontSize="15" Foreground="{StaticResource Accent}" LetterSpacing="1.2" />
+          <TextBlock Classes="label" Text="RM-IP" FontSize="15" Foreground="{StaticResource Value}" LetterSpacing="1.2" />
+        </StackPanel>
+        <v:ChoicePicker Grid.Column="1" Margin="16,0,0,0" Width="230" CellHeight="26"
+                        Items="{x:Static vm:MainViewModel.Tabs}" SelectedValue="{Binding Tab}" />
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,14,0"
+                    IsVisible="{Binding RmTag, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Border Background="{StaticResource Selection}" CornerRadius="2" Padding="4,0">
+            <TextBlock Classes="label" Text="RM" Foreground="Black" FontSize="10" />
+          </Border>
+          <TextBlock Classes="value" Text="{Binding RmTag}" />
+        </StackPanel>
+        <Button Grid.Column="4" Classes="tile" Height="26" ToolTip.Tip="Support ForgePTZ RM-IP">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <TextBlock Text="♥" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="SUPPORT" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="ForgePTZ RM-IP is free. A gift keeps it going." IsEnabled="False" />
+              <Separator />
+              <MenuItem Header="Buy Me a Coffee…" Command="{Binding OpenSupportCommand}" />
+              <MenuItem Header="Help (README on GitHub)" Command="{Binding OpenHelpCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
+    </Border>
+    <Panel>
+      <v:SetupView DataContext="{Binding Setup}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsSetup}" />
+      <v:BridgeView DataContext="{Binding BridgeView}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsBridge}" />
+    </Panel>
+  </DockPanel>
+</Window>
