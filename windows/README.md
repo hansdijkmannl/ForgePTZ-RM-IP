@@ -15,9 +15,10 @@ the same ForgePTZ look.
 How both work, the protocols and the wiring are described in the main
 [README](../README.md). This page covers what is different on Windows.
 
-> **Beta.** The Windows version has been tested in a Windows 11 virtual machine
-> against the mocks in `tools/`, not yet with a real RM-IP500, ATEM, vMix or
-> Carbonite on Windows.
+> **Beta.** Tested in a Windows 11 virtual machine against the mocks in
+> `tools/`: Setup (search, network upload, camera table read and write) and the
+> Bridge (capture over the Npcap loopback adapter, routing to ATEM, vMix and
+> Carbonite). Not yet with a real RM-IP500, ATEM, vMix or Carbonite on Windows.
 
 ## Install
 

@@ -159,7 +159,7 @@ public sealed partial class RmSelection : ObservableObject
         // starting a capture every few seconds.
         if (device == null)
         {
-            Error = $"{AdapterFor(name)?.Title ?? name} isn't connected: listening starts once it is.";
+            Error = $"{AdapterFor(name)?.Title ?? "The chosen adapter"} isn't connected: listening starts once it is.";
             RetryLater();
             return;
         }
