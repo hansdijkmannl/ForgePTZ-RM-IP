@@ -14,6 +14,7 @@ to exist first: sudo ifconfig lo0 alias 127.0.0.11 (and so on).
 import argparse
 import selectors
 import socket
+import time
 
 RED = bytes([0x01, 0x7E, 0x01, 0x0A, 0x00])
 GREEN = bytes([0x01, 0x7E, 0x04, 0x1A, 0x00])
@@ -42,7 +43,7 @@ def main():
             if len(data) < 9:
                 continue
             if data[0:2] == b"\x02\x00":
-                print(f"{ip}: sequence reset", flush=True)
+                print(f"{time.strftime('%H:%M:%S')} {ip}: sequence reset", flush=True)
                 continue
             payload = data[8:]
             for name, prefix in (("red", RED), ("green", GREEN)):
@@ -51,7 +52,7 @@ def main():
                     if lamps[ip][name] != on:
                         lamps[ip][name] = on
                         state = "RED" if lamps[ip]["red"] else "GREEN" if lamps[ip]["green"] else "off"
-                        print(f"{ip}: {name} {'on' if on else 'off'} -> lamp {state}", flush=True)
+                        print(f"{time.strftime('%H:%M:%S')} {ip}: {name} {'on' if on else 'off'} -> lamp {state}", flush=True)
 
 
 if __name__ == "__main__":
