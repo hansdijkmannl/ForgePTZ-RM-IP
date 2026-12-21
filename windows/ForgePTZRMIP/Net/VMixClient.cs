@@ -1,3 +1,5 @@
+using System.Net.Sockets;
+using System.Text;
 using System.Xml.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -20,7 +22,8 @@ public static class VMixTargetExtensions
 /// <summary>
 /// Minimal vMix client over its HTTP Web API (port 8088): reads the input list
 /// and what is on preview and program, and puts an input on Preview or on
-/// Output 2, 3 or 4. Nothing else is ever sent. Port of the macOS VMixClient.
+/// Output 2, 3 or 4. Tally comes from the TCP API (port 8099, SUBSCRIBE TALLY).
+/// Nothing else is ever sent. Port of the macOS VMixClient.
 /// </summary>
 public sealed partial class VMixClient : ObservableObject
 {
@@ -29,6 +32,9 @@ public sealed partial class VMixClient : ObservableObject
     [ObservableProperty] private int? _preview;
     [ObservableProperty] private int? _active;
     [ObservableProperty] private string? _lastError;
+    /// <summary>Inputs on program and preview, from the TCP API's tally (port 8099).</summary>
+    public HashSet<int> TallyProgram { get; private set; } = new();
+    public HashSet<int> TallyPreview { get; private set; } = new();
     /// <summary>Input number → title, as vMix reports them.</summary>
     public Dictionary<int, string> InputNames { get; private set; } = new();
     public int Generation { get; private set; }
@@ -54,6 +60,62 @@ public sealed partial class VMixClient : ObservableObject
                 try { await Task.Delay(1500, token); } catch { return; }
             }
         }, token);
+        _ = Task.Run(() => RunTally(token), token);
+    }
+
+    /// <summary>
+    /// The TCP API on port 8099 of the same host: SUBSCRIBE TALLY, then
+    /// "TALLY OK 0121…" (one digit per input from input 1; 0 off, 1 program, 2 preview).
+    /// </summary>
+    private async Task RunTally(CancellationToken token)
+    {
+        var name = Host.Split(':')[0];
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                using var tcp = new TcpClient { NoDelay = true };
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+                {
+                    timeout.CancelAfter(3000);
+                    await tcp.ConnectAsync(name, 8099, timeout.Token);
+                }
+                var stream = tcp.GetStream();
+                await stream.WriteAsync(Encoding.UTF8.GetBytes("SUBSCRIBE TALLY\r\n"), token);
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+                while (!token.IsCancellationRequested)
+                {
+                    var line = await reader.ReadLineAsync(token);
+                    if (line == null) break;
+                    var parts = line.Trim().Split(' ');
+                    if (parts.Length < 3 || parts[0] != "TALLY" || parts[1] != "OK") continue;
+                    var pgm = new HashSet<int>();
+                    var pvw = new HashSet<int>();
+                    for (var i = 0; i < parts[2].Length; i++)
+                    {
+                        if (parts[2][i] == '1') pgm.Add(i + 1);
+                        if (parts[2][i] == '2') pvw.Add(i + 1);
+                    }
+                    Ui.Post(() =>
+                    {
+                        if (token.IsCancellationRequested) return;
+                        TallyProgram = pgm;
+                        TallyPreview = pvw;
+                        TablesChanged?.Invoke();
+                    });
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch { /* not reachable now: try again below */ }
+            Ui.Post(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                TallyProgram = new();
+                TallyPreview = new();
+                TablesChanged?.Invoke();
+            });
+            try { await Task.Delay(3000, token); } catch { return; }
+        }
     }
 
     public void Disconnect()
@@ -67,6 +129,8 @@ public sealed partial class VMixClient : ObservableObject
         Active = null;
         LastError = null;
         InputNames = new();
+        TallyProgram = new();
+        TallyPreview = new();
         TablesChanged?.Invoke();
     }
 

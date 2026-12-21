@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ForgePTZ.RMIP.Net;
@@ -19,6 +22,8 @@ public sealed partial class BridgeModel : ObservableObject
     public AtemSwitcher Atem { get; } = new();
     public VMixClient VMix { get; } = new();
     public RossTalkClient Ross { get; } = new();
+    /// <summary>The cameras' own tally lamps, over VISCA.</summary>
+    public ViscaTally Tally { get; } = new();
     private readonly DeviceFinder _finder;
 
     public ObservableCollection<CameraRow> Cameras { get; } = new();
@@ -28,6 +33,8 @@ public sealed partial class BridgeModel : ObservableObject
     [ObservableProperty] private VMixTarget _vMixTarget;
     [ObservableProperty] private int _rossAux;
     [ObservableProperty] private bool _follow;
+    /// <summary>Light the cameras' tally lamps from the switcher: red program, green preview.</summary>
+    [ObservableProperty] private bool _tallyLamps;
     /// <summary>The panel's selection, held steady.</summary>
     [ObservableProperty] private string? _heldIp;
     [ObservableProperty] private string? _routeNote;
@@ -50,6 +57,9 @@ public sealed partial class BridgeModel : ObservableObject
         _vMixTarget = settings.VMixTarget;
         _rossAux = settings.RossAux > 0 ? settings.RossAux : 1;
         _follow = settings.Follow;
+        _tallyLamps = settings.TallyLamps;
+        Rm.OwnSourcePort = Tally.LocalPort;
+        Rm.Resume();
         foreach (var m in settings.Mappings.OrderBy(m => m.Ip, NaturalComparer.Instance))
             Cameras.Add(new CameraRow(this, m));
         Atem.TablesChanged += TablesChanged;
@@ -61,6 +71,9 @@ public sealed partial class BridgeModel : ObservableObject
         ConnectDestination();
         var tick = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => Update());
         tick.Start();
+        // A Sony camera turns a lamp off after 15 s without "on".
+        var refresh = new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, (_, _) => Tally.Refresh());
+        refresh.Start();
     }
 
     private void Bump() => Revision++;
@@ -82,6 +95,7 @@ public sealed partial class BridgeModel : ObservableObject
     partial void OnVMixTargetChanged(VMixTarget value) { Settings.VMixTarget = value; Settings.Save(); ApplyIfNeeded(); }
     partial void OnRossAuxChanged(int value) { Settings.RossAux = value; Settings.Save(); ApplyIfNeeded(); }
     partial void OnFollowChanged(bool value) { Settings.Follow = value; Settings.Save(); ApplyIfNeeded(); }
+    partial void OnTallyLampsChanged(bool value) { Settings.TallyLamps = value; Settings.Save(); UpdateTally(); Bump(); }
 
     // MARK: - Destination
 
@@ -205,6 +219,7 @@ public sealed partial class BridgeModel : ObservableObject
     {
         Cameras.Remove(row);
         Settings.Mappings.Remove(row.Mapping);
+        Tally.Forget(Cameras.Select(c => c.Ip).ToHashSet());
         SaveMappings();
     }
 
@@ -225,6 +240,7 @@ public sealed partial class BridgeModel : ObservableObject
         foreach (var c in Cameras) c.UpdateTraffic();
         UpdateHold();
         ApplyIfNeeded();
+        UpdateTally();
         if (_lastRoutedRaw is { } r)
             LastRouted = $"Last routed: {DisplayName(r.Ip)} → {InputLabel(r.Input)}, {Age(r.At)}";
     }
@@ -287,6 +303,40 @@ public sealed partial class BridgeModel : ObservableObject
         Bump();
     }
 
+    // MARK: - Tally lamps
+
+    /// <summary>The ATEM and vMix report program and preview; RossTalk can't.</summary>
+    public bool TallySupported => Destination != Destination.Ross;
+
+    /// <summary>What the switcher has a camera on, from its input in the table: shown in the app either way.</summary>
+    public Lamp TallyState(string? ip)
+    {
+        if (ip == null || !TallySupported || !DestinationConnected || Row(ip)?.Input is not { } input) return Lamp.Off;
+        var (program, preview) = Destination == Destination.Atem
+            ? (Atem.Program, Atem.Preview)
+            : (VMix.TallyProgram, VMix.TallyPreview);
+        if (program.Contains(input)) return Lamp.Program;
+        return preview.Contains(input) ? Lamp.Preview : Lamp.Off;
+    }
+
+    /// <summary>What the camera's own lamps show: the tally, when camera tally is on.</summary>
+    public Lamp CameraLamp(string ip) => TallyLamps ? TallyState(ip) : Lamp.Off;
+
+    private bool _lampsLit;
+
+    /// <summary>Sends what changed; with tally off, puts out what this app lit.</summary>
+    private void UpdateTally()
+    {
+        if (!TallyLamps || !TallySupported)
+        {
+            if (_lampsLit) { Tally.ReleaseAll(); _lampsLit = false; }
+            return;
+        }
+        _lampsLit = true;
+        // Every camera in the table, so one taken off its input goes dark too.
+        foreach (var c in Cameras) Tally.Set(CameraLamp(c.Ip), c.Ip);
+    }
+
     // MARK: - Helpers
 
     public static bool IsIPv4(string text)
@@ -303,6 +353,7 @@ public sealed partial class BridgeModel : ObservableObject
 
     public void StopAll()
     {
+        Tally.ReleaseAll();
         Rm.Stop();
         Atem.Disconnect();
         VMix.Disconnect();
@@ -320,6 +371,9 @@ public sealed partial class CameraRow : ObservableObject
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private double _trafficWidth;
     [ObservableProperty] private bool _hasTraffic;
+    /// <summary>The camera's tally as drawn in the table: red program, green preview, dark otherwise.</summary>
+    [ObservableProperty] private IBrush? _tallyFill;
+    [ObservableProperty] private string _tallyTip = "";
     [ObservableProperty] private IReadOnlyList<Choice> _inputChoices = [];
     [ObservableProperty] private string _inputValue = "0";
 
@@ -368,8 +422,23 @@ public sealed partial class CameraRow : ObservableObject
 
     public void RefreshSelected() => IsSelected = _model.HeldIp == Ip;
 
+    private static IBrush R(string key) => (IBrush?)Application.Current?.FindResource(key) ?? Brushes.Gray;
+
     public void UpdateTraffic()
     {
+        var state = _model.TallyState(Ip);
+        TallyFill = state switch
+        {
+            Lamp.Program => R("Offline"),
+            Lamp.Preview => R("Online"),
+            _ => R("Tile"),
+        };
+        TallyTip = state switch
+        {
+            Lamp.Program => "On program",
+            Lamp.Preview => "On preview",
+            _ => "Not on program or preview",
+        };
         var has = _model.Rm.Traffic.TryGetValue(Ip, out var count);
         HasTraffic = has;
         TrafficWidth = Math.Min(count, 30) * 2;

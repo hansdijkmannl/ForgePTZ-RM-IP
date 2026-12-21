@@ -6,7 +6,8 @@ namespace ForgePTZ.RMIP.Net;
 /// <summary>
 /// Minimal ATEM client: speaks just enough of the switcher's UDP protocol
 /// (port 9910) to stay connected, read input names and aux sources, and set an
-/// aux output's source (CAuS). Nothing else is ever sent. Port of the macOS
+/// aux output's source (CAuS), and follow program and preview (tally). The only
+/// command it ever sends is "set aux source". Port of the macOS
 /// app's ATEMSwitcher. All state changes happen on the UI thread.
 /// </summary>
 public sealed partial class AtemSwitcher : ObservableObject
@@ -19,6 +20,10 @@ public sealed partial class AtemSwitcher : ObservableObject
     public Dictionary<int, string> InputNames { get; private set; } = new();
     /// <summary>Source on each aux output (0-based aux index → source id).</summary>
     public Dictionary<int, int> AuxSources { get; private set; } = new();
+    /// <summary>Sources on program and preview (keyers included), from tally by source.</summary>
+    public HashSet<int> Program { get; private set; } = new();
+    public HashSet<int> Preview { get; private set; } = new();
+    private bool _hasSourceTally;
     /// <summary>Goes up with every new connection.</summary>
     public int Generation { get; private set; }
     /// <summary>Raised when input names or aux sources change.</summary>
@@ -85,6 +90,9 @@ public sealed partial class AtemSwitcher : ObservableObject
     {
         Connected = false;
         AuxSources = new();
+        Program = new();
+        Preview = new();
+        _hasSourceTally = false;
         TablesChanged?.Invoke();
     }
 
@@ -226,6 +234,33 @@ public sealed partial class AtemSwitcher : ObservableObject
                 AuxSources = new Dictionary<int, int>(AuxSources) { [aux] = source };
                 return true;
             }
+            case "TlSr":
+            {
+                // Tally by source: count, then source id and state (bit 0 program, bit 1 preview).
+                _hasSourceTally = true;
+                var pgm = new HashSet<int>();
+                var pvw = new HashSet<int>();
+                for (var k = 0; k < U16(body, 0); k++)
+                {
+                    var at = 2 + 3 * k;
+                    if (body.Length <= at + 2) break;
+                    int source = U16(body, at), state = body[at + 2];
+                    if ((state & 1) != 0) pgm.Add(source);
+                    if ((state & 2) != 0) pvw.Add(source);
+                }
+                if (pgm.SetEquals(Program) && pvw.SetEquals(Preview)) return false;
+                Program = pgm;
+                Preview = pvw;
+                return true;
+            }
+            case "PrgI" when !_hasSourceTally && body.Length > 3 && body[0] == 0:
+                if (Program.Count == 1 && Program.Contains(U16(body, 2))) return false;
+                Program = new HashSet<int> { U16(body, 2) };
+                return true;
+            case "PrvI" when !_hasSourceTally && body.Length > 3 && body[0] == 0:
+                if (Preview.Count == 1 && Preview.Contains(U16(body, 2))) return false;
+                Preview = new HashSet<int> { U16(body, 2) };
+                return true;
         }
         return false;
     }

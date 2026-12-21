@@ -59,7 +59,18 @@ public sealed partial class RmSelection : ObservableObject
         _panelSide = settings.PanelSide;
         _enabled = settings.Listen;
         RefreshAdapters();
-        if (_enabled) Start();
+    }
+
+    /// <summary>
+    /// Source port of this app's own VISCA (the tally lamps): those packets are
+    /// not the panel's and are left out of the selection.
+    /// </summary>
+    public int OwnSourcePort { get; set; }
+
+    /// <summary>Starts listening when it was on last time; called once OwnSourcePort is set.</summary>
+    public void Resume()
+    {
+        if (Enabled) Start();
     }
 
     partial void OnTapChanged(Tap value) { _settings.Tap = value; _settings.Save(); }
@@ -167,12 +178,14 @@ public sealed partial class RmSelection : ObservableObject
         _stopping = false;
         var detector = new SelectionDetector();
         _detector = detector;
+        var ownPort = OwnSourcePort;
         try
         {
             device.OnPacketArrival += (_, e) =>
             {
                 var raw = e.GetPacket();
-                if (TryParse(raw.LinkLayerType, raw.Data, out var src, out var dst))
+                if (TryParse(raw.LinkLayerType, raw.Data, out var src, out var dst, out var srcPort)
+                    && (ownPort == 0 || srcPort != ownPort))
                     detector.Feed((raw.Timeval.Date - DateTime.UnixEpoch).TotalSeconds, src, dst);
             };
             device.OnCaptureStopped += (_, _) => Ui.Post(() => CaptureEnded(device));
@@ -262,9 +275,10 @@ public sealed partial class RmSelection : ObservableObject
     /// Source and destination IPv4 of a captured frame: Ethernet (with or
     /// without one VLAN tag), the Npcap loopback adapter (DLT_NULL) or raw IP.
     /// </summary>
-    public static bool TryParse(PacketDotNet.LinkLayers link, byte[] data, out string src, out string dst)
+    public static bool TryParse(PacketDotNet.LinkLayers link, byte[] data, out string src, out string dst, out int srcPort)
     {
         src = dst = "";
+        srcPort = 0;
         var offset = link switch
         {
             PacketDotNet.LinkLayers.Ethernet => 14,
@@ -278,6 +292,8 @@ public sealed partial class RmSelection : ObservableObject
         if (data.Length < offset + 20 || data[offset] >> 4 != 4) return false;
         src = $"{data[offset + 12]}.{data[offset + 13]}.{data[offset + 14]}.{data[offset + 15]}";
         dst = $"{data[offset + 16]}.{data[offset + 17]}.{data[offset + 18]}.{data[offset + 19]}";
+        var udp = offset + (data[offset] & 0x0F) * 4;
+        if (data.Length >= udp + 2) srcPort = (data[udp] << 8) | data[udp + 1];
         return true;
     }
 }

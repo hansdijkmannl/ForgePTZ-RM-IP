@@ -5,6 +5,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ForgePTZ.RMIP.Bridge;
+using Lamp = ForgePTZ.RMIP.Net.Lamp;
 using ForgePTZ.RMIP.Net;
 using ForgePTZ.RMIP.Setup;
 
@@ -37,7 +38,7 @@ public sealed partial class MainViewModel : ObservableObject
         _tab = Settings.Tab == "bridge" ? "bridge" : "setup";
         Bridge.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(BridgeModel.Revision)) OnPropertyChanged(nameof(RmTag));
+            if (e.PropertyName is nameof(BridgeModel.Revision)) { OnPropertyChanged(nameof(RmTag)); OnPropertyChanged(nameof(RmTally)); }
         };
     }
 
@@ -54,6 +55,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>"FR7-02 (192.0.2.12)" while listening and a camera is selected.</summary>
     public string? RmTag => Bridge.Rm.Listening && Bridge.HeldIp is { } ip ? Bridge.DisplayName(ip) : null;
+    public TallyTag? RmTally => Bridge.Rm.Listening ? TallyTag.For(Bridge.TallyState(Bridge.HeldIp)) : null;
 
     public const string BuyMeACoffee = "https://buymeacoffee.com/hansdijkmannl";
     public const string Readme = "https://github.com/hansdijkmannl/ForgePTZ-RM-IP#readme";
@@ -114,6 +116,7 @@ public sealed partial class BridgeViewModel : ObservableObject
     }
 
     public string SelectedTitle => M.HeldIp is { } ip ? M.DisplayName(ip) : "—";
+    public TallyTag? SelectedTally => TallyTag.For(M.TallyState(M.HeldIp));
     public IBrush SelectedBrush => M.HeldIp == null ? Brushes2.R("Dim") : Brushes2.R("Value");
     public string SelectedDetail
     {
@@ -309,6 +312,17 @@ public sealed partial class BridgeViewModel : ObservableObject
         get => M.Follow ? "on" : "off";
         set => M.Follow = value == "on";
     }
+
+    public string TallyValue
+    {
+        get => M.TallyLamps ? "on" : "off";
+        set => M.TallyLamps = value == "on";
+    }
+    public bool TallySupported => M.TallySupported;
+    public string TallyText => M.TallySupported
+        ? "Beta: lights each camera's own tally lamp over VISCA: red on program, green on preview, from its input in the table below. Set Tally Control to External in the camera's menu (FR7: Technical › Tally › Tally Control)."
+        : "The Carbonite doesn't report program and preview over RossTalk, so the camera tally lamps can't follow it.";
+    public IBrush TallyTextBrush => M.TallyLamps && M.TallySupported ? Brushes2.R("Accent") : Brushes2.R("Label");
 
     /// <summary>Error first, else a note, else the last route.</summary>
     public string? RouteLine => M.DestinationError ?? (M.Follow ? M.RouteNote : null) ?? M.LastRouted;
@@ -518,3 +532,14 @@ public sealed partial class DeviceRowViewModel(Device device, bool selected, Set
 
 /// <summary>One "KEY:value" field a device reported.</summary>
 public sealed record ReportedField(string Key, string Value);
+
+/// <summary>"PGM" in red or "PVW" in green for a camera on program or preview.</summary>
+public sealed record TallyTag(string Text, IBrush Background, IBrush Foreground)
+{
+    public static TallyTag? For(Lamp state) => state switch
+    {
+        Lamp.Program => new("PGM", Brushes2.R("Offline"), Brushes.White),
+        Lamp.Preview => new("PVW", Brushes2.R("Online"), Brushes.Black),
+        _ => null,
+    };
+}

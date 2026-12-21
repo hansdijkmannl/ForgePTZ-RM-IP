@@ -10,15 +10,22 @@ the same ForgePTZ look.
   to accept anything; the app says so.
 - **Bridge** (second function): sees which camera is selected on the RM-IP500
   and routes that camera's input to an **ATEM AUX**, to **vMix** (Preview or
-  Output 2–4, beta) or to a **Ross Carbonite** aux bus (beta).
+  Output 2–4, beta) or to a **Ross Carbonite** aux bus (beta). It can also
+  light the **cameras' own tally lamps** from the ATEM or vMix (beta): red on
+  program, green on preview, shown in the app as well.
 
 How both work, the protocols and the wiring are described in the main
 [README](../README.md). This page covers what is different on Windows.
 
 > **Beta.** Tested in a Windows 11 virtual machine against the mocks in
-> `tools/`: Setup (search, network upload, camera table read and write) and the
+> `tools/`: Setup (search, network upload, camera table read and write), the
 > Bridge (capture over the Npcap loopback adapter, routing to ATEM, vMix and
-> Carbonite). Not yet with a real RM-IP500, ATEM, vMix or Carbonite on Windows.
+> Carbonite) and camera tally (lamps following ATEM and vMix cuts, off on
+> quit). Not yet with a real RM-IP500, camera, ATEM, vMix or Carbonite on
+> Windows.
+
+Camera tally works as on the Mac: see *Camera tally* in the main
+[README](../README.md). Set **Tally Control** to **External** in each camera.
 
 ## Install
 
@@ -86,7 +93,11 @@ python ..\tools\mock_atem.py        # Bridge: fake ATEM on 127.0.0.1:9910
 python ..\tools\mock_vmix.py        # Bridge: fake vMix on 127.0.0.1:8088
 python ..\tools\mock_carbonite.py   # Bridge: fake Carbonite on 127.0.0.1:7788
 python ..\tools\mock_panel.py       # Bridge: fake RM-IP500 traffic to 127.0.0.11–14
+python ..\tools\mock_camera.py      # Tally: fake cameras on 127.0.0.11–14 that print their lamps
 ```
+
+`mock_atem.py --cycle 4` and `mock_vmix.py --cycle 4` cut every 4 seconds, so
+the tally lamps change.
 
 `mock_panel.py` sends over the loopback interface. Install Npcap with **Support
 loopback traffic** ticked, and let the app offer the loopback adapter: close the

@@ -20,7 +20,15 @@
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="3">
-              <TextBlock Classes="value" FontSize="30" Text="{Binding SelectedTitle}" Foreground="{Binding SelectedBrush}" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="value" FontSize="30" Text="{Binding SelectedTitle}" Foreground="{Binding SelectedBrush}" />
+                <Border CornerRadius="3" Padding="6,1" VerticalAlignment="Center"
+                        Background="{Binding SelectedTally.Background, FallbackValue={x:Null}}"
+                        IsVisible="{Binding SelectedTally, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="label" FontSize="12" Text="{Binding SelectedTally.Text, FallbackValue=''}"
+                             Foreground="{Binding SelectedTally.Foreground, FallbackValue={x:Null}}" />
+                </Border>
+              </StackPanel>
               <TextBlock Classes="label" FontSize="13" Text="{Binding SelectedDetail}" Foreground="{Binding SelectedDetailBrush}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
@@ -127,6 +135,12 @@
             <TextBlock Classes="label key" Text="FOLLOW RM-IP500" />
             <v:ChoicePicker Width="150" Items="{x:Static vm:BridgeViewModel.OnOff}" SelectedValue="{Binding FollowValue}" />
           </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="label key" Text="CAMERA TALLY" />
+            <v:ChoicePicker Width="150" Items="{x:Static vm:BridgeViewModel.OnOff}" SelectedValue="{Binding TallyValue}"
+                            IsEnabled="{Binding TallySupported}" />
+          </StackPanel>
+          <TextBlock Classes="caption" Text="{Binding TallyText}" Foreground="{Binding TallyTextBrush}" />
           <TextBlock Classes="caption" Text="{Binding RouteLine}" Foreground="{Binding RouteBrush}"
                      IsVisible="{Binding RouteLine, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Classes="caption" Text="{Binding RossReply}"
@@ -140,16 +154,17 @@
         <StackPanel Spacing="4">
           <TextBlock Classes="caption" IsVisible="{Binding !HasCameras}"
                      Text="Cameras the RM-IP500 talks to appear here by themselves once listening. You can also add one by IP address." />
-          <Grid ColumnDefinitions="22,130,130,200,70,*" IsVisible="{Binding HasCameras}">
+          <Grid ColumnDefinitions="22,130,130,200,44,70,*" IsVisible="{Binding HasCameras}">
             <TextBlock Grid.Column="1" Classes="label" FontSize="10" Text="CAMERA IP" />
             <TextBlock Grid.Column="2" Classes="label" FontSize="10" Text="NAME" />
             <TextBlock Grid.Column="3" Classes="label" FontSize="10" Text="INPUT" />
-            <TextBlock Grid.Column="4" Classes="label" FontSize="10" Text="TRAFFIC" />
+            <TextBlock Grid.Column="4" Classes="label" FontSize="10" Text="TALLY" />
+            <TextBlock Grid.Column="5" Classes="label" FontSize="10" Text="TRAFFIC" />
           </Grid>
           <ItemsControl ItemsSource="{Binding M.Cameras}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="b:CameraRow">
-                <Grid ColumnDefinitions="22,130,130,200,70,*" Margin="0,2">
+                <Grid ColumnDefinitions="22,130,130,200,44,70,*" Margin="0,2">
                   <Ellipse Width="12" Height="12" HorizontalAlignment="Left" StrokeThickness="1"
                            Stroke="{StaticResource Border}" Fill="{StaticResource Selection}" Opacity="1"
                            IsVisible="{Binding IsSelected}" ToolTip.Tip="Selected on the RM-IP500" />
@@ -159,11 +174,13 @@
                   <TextBlock Grid.Column="1" Classes="value" Text="{Binding Ip}" Foreground="{StaticResource Selection}" IsVisible="{Binding IsSelected}" />
                   <TextBox Grid.Column="2" Classes="cell" Margin="0,0,10,0" Text="{Binding Name}" PlaceholderText="Name" />
                   <ComboBox Grid.Column="3" Classes="cell" Margin="0,0,10,0" ItemsSource="{Binding InputChoices}" SelectedValueBinding="{Binding Value, DataType=b:Choice}" SelectedValue="{Binding InputValue}" />
-                  <Rectangle Grid.Column="4" Height="6" HorizontalAlignment="Left" Width="{Binding TrafficWidth}"
+                  <Ellipse Grid.Column="4" Width="12" Height="12" HorizontalAlignment="Left" StrokeThickness="1"
+                           Stroke="{StaticResource Border}" Fill="{Binding TallyFill}" ToolTip.Tip="{Binding TallyTip}" />
+                  <Rectangle Grid.Column="5" Height="6" HorizontalAlignment="Left" Width="{Binding TrafficWidth}"
                              Fill="{StaticResource Dim}" IsVisible="{Binding HasTraffic}" />
-                  <Rectangle Grid.Column="4" Height="6" HorizontalAlignment="Left" Width="{Binding TrafficWidth}"
+                  <Rectangle Grid.Column="5" Height="6" HorizontalAlignment="Left" Width="{Binding TrafficWidth}"
                              Fill="{StaticResource Selection}" IsVisible="{Binding IsSelected}" />
-                  <Button Grid.Column="5" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Padding="4,0"
+                  <Button Grid.Column="6" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Padding="4,0"
                           ToolTip.Tip="Remove from the table" CommandParameter="{Binding}"
                           Command="{Binding $parent[ItemsControl].((vm:BridgeViewModel)DataContext).RemoveCameraCommand}">
                     <TextBlock Text="✕" Foreground="{StaticResource Label}" FontSize="11" />

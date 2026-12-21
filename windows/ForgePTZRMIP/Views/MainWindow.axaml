@@ -24,6 +24,12 @@
             <TextBlock Classes="label" Text="RM" Foreground="Black" FontSize="10" />
           </Border>
           <TextBlock Classes="value" Text="{Binding RmTag}" />
+          <Border CornerRadius="3" Padding="5,0" VerticalAlignment="Center"
+                  Background="{Binding RmTally.Background, FallbackValue={x:Null}}"
+                  IsVisible="{Binding RmTally, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="label" FontSize="10" Text="{Binding RmTally.Text, FallbackValue=''}"
+                       Foreground="{Binding RmTally.Foreground, FallbackValue={x:Null}}" />
+          </Border>
         </StackPanel>
         <Button Grid.Column="4" Classes="tile" Height="26" ToolTip.Tip="Support ForgePTZ RM-IP">
           <StackPanel Orientation="Horizontal" Spacing="5">

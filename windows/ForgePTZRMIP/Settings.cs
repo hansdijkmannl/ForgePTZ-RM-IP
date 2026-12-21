@@ -34,6 +34,8 @@ public sealed class Settings
     public string RossHost { get; set; } = "";
     public int RossAux { get; set; } = 1;
     public bool Follow { get; set; } = true;
+    /// <summary>Light the cameras' tally lamps from the switcher.</summary>
+    public bool TallyLamps { get; set; }
     public List<Mapping> Mappings { get; set; } = new();
 
     private static readonly JsonSerializerOptions Options = new()
